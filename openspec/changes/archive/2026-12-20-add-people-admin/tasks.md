@@ -1,0 +1,3 @@
+- [x] 1.1 Join and separate people on the admin screen.
+- [x] 1.2 Team filter on the activity page.
+- [x] 1.3 Tests for every scenario, README, full `pytest` and `ruff check src`.

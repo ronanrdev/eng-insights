@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Join people · eng-insights{% endblock %}
+{% block content %}
+<p><a href="/admin/people">← All people</a></p>
+<h1>Join {{ people|length }} entries into one person</h1>
+<form class="card" method="post" action="/admin/people/merge">
+  <fieldset class="people">
+    <legend><strong>Which name should stay?</strong></legend>
+    <div class="scroll">
+      {% for person in people %}
+      <label><input type="radio" name="keep" value="{{ person["id"] }}" {% if loop.first %}checked{% endif %}>
+        <span>{{ person["display_name"] }}{% if person["is_bot"] %} <span class="muted small">(bot)</span>{% endif %} <span class="muted small">{{ person["emails"] }}</span></span>
+        <span class="muted small">{{ person["commit_count"]|num }} commit{{ "" if person["commit_count"] == 1 else "s" }}</span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% for person in people %}<input type="hidden" name="person" value="{{ person["id"] }}">{% endfor %}
+  <p class="muted small">Their commits, emails and teams are combined.{% if people|map(attribute="is_bot")|unique|list|length > 1 %} Only some of these are bots: the entry you keep decides whether the result is one.{% endif %} You can separate an email again later.</p>
+  <button class="primary">Join them</button>
+</form>
+{% endblock %}

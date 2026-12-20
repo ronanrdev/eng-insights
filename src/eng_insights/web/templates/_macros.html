@@ -21,6 +21,13 @@
 </nav>
 {% endmacro %}
 
+{% macro admin_tabs(current) %}
+<nav class="filters" aria-label="Admin"><span class="group">
+  <a href="/admin/teams" {% if current == "teams" %}aria-current="page"{% endif %}>Teams</a>
+  <a href="/admin/people" {% if current == "people" %}aria-current="page"{% endif %}>People</a>
+</span></nav>
+{% endmacro %}
+
 {% macro chart(title, url, period) %}
 <section class="card">
   <h2>{{ title }}</h2>

@@ -22,7 +22,8 @@
         <span class="muted small">{{ person["commit_count"]|num }} commit{{ "" if person["commit_count"] == 1 else "s" }}</span></label>
       {% endfor %}
     </div>
-    <p class="muted small">People appear here once a repository they commit to is synced. Someone can be in several teams.</p>
+    <p class="muted small">People appear here once a repository they commit to is synced. Someone can be in several teams.
+      If someone is listed twice, <a href="/admin/people">join their entries</a> first.</p>
     {% else %}
     <p>There is nobody to choose yet. <a href="/">Add a repository</a> first.</p>
     {% endif %}

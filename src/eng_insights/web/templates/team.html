@@ -18,7 +18,7 @@
 <h1>Teams</h1>
 <p class="card">There are no teams yet. <a href="/admin/teams">Create a team</a> to compare its members.</p>
 {% else %}
-<div class="heading"><h1>{{ team["name"] }}</h1><a href="/admin/teams/{{ team["id"] }}">Edit team</a></div>
+<div class="heading"><h1>{{ team["name"] }}</h1><span><a href="/activity?team={{ team["id"] }}">Activity by day</a> · <a href="/admin/teams/{{ team["id"] }}">Edit team</a></span></div>
 {% if teams|length > 1 %}
 <nav class="filters" aria-label="Teams"><span class="group">
   {% for t in teams %}<a href="{{ link("/teams/%d" % t["id"]) }}" {% if t["id"] == team["id"] %}aria-current="page"{% endif %}>{{ t["name"] }}</a>

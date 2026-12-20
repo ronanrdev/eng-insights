@@ -12,7 +12,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
 from eng_insights import db
-from eng_insights.web import routes_api, routes_pages, routes_teams
+from eng_insights.web import routes_api, routes_pages, routes_people, routes_teams
 from eng_insights.web.data import NotFound
 from eng_insights.web.sync import SyncRegistry
 
@@ -59,6 +59,7 @@ def create_app(db_path: str | Path, cache_dir: str | Path) -> FastAPI:
     app.include_router(routes_pages.router)
     app.include_router(routes_api.router)
     app.include_router(routes_teams.router)
+    app.include_router(routes_people.router)
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
