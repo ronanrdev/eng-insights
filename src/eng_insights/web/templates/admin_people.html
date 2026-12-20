@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Manage people · eng-insights{% endblock %}
+{% block head %}<script src="/static/admin.js" defer></script>{% endblock %}
+{% block content %}
+<h1>Manage people</h1>
+{{ ui.admin_tabs("people") }}
+{% if error %}<p class="card error" role="alert">{{ error }}</p>{% endif %}
+{% if people %}
+<section class="card people">
+  <p>If someone is listed twice, tick each entry and join them. Their commits are then counted as one person everywhere.</p>
+  <form id="join" class="field" action="/admin/people/merge">
+    <input id="filter" type="search" placeholder="Find by name or email" aria-label="Find by name or email" autocomplete="off" hidden>
+    <button class="primary">Join <span id="chosen" aria-live="polite">chosen</span></button>
+  </form>
+  <div class="scroll tall" tabindex="0" role="region" aria-label="People">
+    {% for person in people %}
+    <div class="person" id="person-{{ person.id }}">
+      <label><input type="checkbox" name="person" value="{{ person.id }}" form="join">
+        <span>{{ person.display_name }}{% if person.is_bot %} <span class="muted small">(bot)</span>{% endif %} <span class="muted small">{{ person.emails|join(", ") }}</span></span>
+        <span class="muted small">{{ person.commit_count|num }} commit{{ "" if person.commit_count == 1 else "s" }}</span></label>
+      <details>
+        <summary>Edit<span class="sr-only"> {{ person.display_name }}</span></summary>
+        <form class="field" method="post" action="/admin/people/rename">
+          <input type="hidden" name="person" value="{{ person.id }}">
+          <input name="name" value="{{ person.display_name }}" required aria-label="Name" autocomplete="off">
+          <button>Rename</button>
+        </form>
+        {% if person.emails|length > 1 %}
+        {% for email in person.emails %}
+        <form method="post" action="/admin/people/split"><input type="hidden" name="email" value="{{ email }}"><button>Separate {{ email }}</button></form>
+        {% endfor %}
+        <p class="muted small">A separated email becomes its own person, who is not in any team. The name above stays with the rest.</p>
+        {% endif %}
+      </details>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+<p class="card">There is nobody here yet. <a href="/">Add a repository</a> first.</p>
+{% endif %}
+{% endblock %}

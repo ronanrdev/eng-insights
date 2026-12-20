@@ -10,7 +10,7 @@ from urllib.parse import urlencode, urlsplit
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from eng_insights import db
+from eng_insights import db, teams
 from eng_insights.ingestion.clone import cache_path_for
 from eng_insights.reports.types import ActivityFilter
 from eng_insights.web import activity, data
@@ -145,21 +145,34 @@ def all_activity(
     request: Request,
     conn: Conn,
     repo: Annotated[list[str] | None, Query()] = None,
+    team: str | None = None,
     days: str | None = None,
     end: str | None = None,
     bots: str | None = None,
 ) -> HTMLResponse:
-    """Every repository together, or only those named by `repo`. Unknown ids are ignored."""
+    """Everyone in every repository, or one team or some repositories. Unknown ids are ignored."""
     repos = db.list_repos(conn)
     selected = [r["id"] for r in repos if str(r["id"]) in (repo or [])]
-    flt = ActivityFilter(repo_ids=tuple(selected) or None, include_bots=bots == "1")
+    all_teams = teams.list_teams(conn)
+    team_id = next((t["id"] for t in all_teams if str(t["id"]) == team), None)
+    flt = ActivityFilter(
+        repo_ids=tuple(selected) or None,
+        engineer_ids=None
+        if team_id is None
+        else tuple(m["id"] for m in teams.team_members(conn, team_id)),
+        include_bots=bots == "1",
+    )
     grid = activity.build_grid(conn, flt, days, end)
     current: dict[str, object] = {"repo": selected, "bots": int(flt.include_bots)}
+    if team_id is not None:
+        current["team"] = team_id
     if grid:
         current |= {"days": grid.span, "end": grid.days[-1]}
     context = {
         "repo": None,
         "selected": selected,
+        "teams": all_teams,
+        "team_id": team_id,
         "bots": flt.include_bots,
         "link": linker(request, current),
     }

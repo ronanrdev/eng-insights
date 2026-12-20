@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui %}
 {% block title %}Manage teams · eng-insights{% endblock %}
 {% block content %}
 <h1>Manage teams</h1>
+{{ ui.admin_tabs("teams") }}
 <form class="card add" method="post" action="/admin/teams">
   <label for="name">New team</label>
   <div class="field">
