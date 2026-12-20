@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import re
+from datetime import UTC, datetime
 from pathlib import Path
 
 from eng_insights.git import run_git
@@ -8,6 +9,8 @@ from eng_insights.ingestion.classify import is_generated_path
 from eng_insights.models import CommitRecord, FileChange
 
 LOG_FORMAT = "%x1e%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%B%x1f"
+# A record separator only counts when a sha follows: messages may contain control characters.
+_RECORD_START = re.compile(r"\x1e(?=[0-9a-z]{40,64}\x1f)")
 
 
 def _normalise(path: str) -> str:
@@ -61,15 +64,17 @@ def parse_numstat_line(line: str) -> FileChange:
 
 def parse_git_log(output: str) -> list[CommitRecord]:
     commits: list[CommitRecord] = []
-    for chunk in output.split("\x1e"):
+    for chunk in _RECORD_START.split(output):
         if not chunk.strip():
             continue
-        parts = chunk.split("\x1f", 6)
-        if len(parts) != 7:
+        parts = chunk.split("\x1f", 5)
+        if len(parts) != 6 or "\x1f" not in parts[5]:
             raise ValueError(f"malformed git log record: {chunk[:80]!r}")
-        sha, parents, name, email, date, message, stats = parts
-        authored_at = datetime.fromisoformat(date).astimezone(timezone.utc).isoformat()
-        files = tuple(parse_numstat_line(line) for line in stats.splitlines() if line.strip())
+        sha, parents, name, email, date, rest = parts
+        # Git quotes control characters in paths, so the last separator always ends the message.
+        message, stats = rest.rsplit("\x1f", 1)
+        authored_at = datetime.fromisoformat(date).astimezone(UTC).isoformat()
+        files = tuple(parse_numstat_line(line) for line in stats.split("\n") if line.strip())
         commits.append(
             CommitRecord(
                 sha=sha,

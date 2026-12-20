@@ -32,6 +32,10 @@ MUST use a forced fetch with pruning so that rewritten branches are followed.
 - **WHEN** the upstream default branch is force-updated to a different history
 - **THEN** the next sync updates the local clone to match it
 
+#### Scenario: Upstream default branch changed
+- **WHEN** the upstream default branch is renamed or switched to another branch
+- **THEN** the next sync follows the new default branch and ingests its commits
+
 ### Requirement: Commit extraction
 The system SHALL extract every commit reachable from the clone's `HEAD`,
 storing sha, author name, author email, author timestamp (converted to UTC),
@@ -50,6 +54,10 @@ changed file with added lines, deleted lines, path, and flags.
 #### Scenario: Renames are recorded as renames
 - **WHEN** a commit renames a file without changing it
 - **THEN** its file row has `is_rename` true, the new path in `path`, and the previous path in `old_path`
+
+#### Scenario: Unusual characters do not break a sync
+- **WHEN** a commit message contains control characters or a filename contains a Unicode line separator
+- **THEN** the commit is stored and the sync succeeds
 
 #### Scenario: Binary files are flagged
 - **WHEN** a commit adds a binary file

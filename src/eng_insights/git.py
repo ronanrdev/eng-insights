@@ -80,6 +80,7 @@ def run_git(args: Sequence[str], cwd: Path | None = None, token: str | None = No
 
     result = subprocess.run(
         command,
+        check=False,
         cwd=cwd,
         env=env,
         capture_output=True,
