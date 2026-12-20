@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS commit_files (
     is_binary INTEGER NOT NULL DEFAULT 0,
     is_rename INTEGER NOT NULL DEFAULT 0,
     is_generated INTEGER NOT NULL DEFAULT 0,
-    edits TEXT
+    edits TEXT,
+    recent TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_commit_files_commit ON commit_files (commit_id);
 CREATE TABLE IF NOT EXISTS engineers (
@@ -53,6 +54,16 @@ CREATE TABLE IF NOT EXISTS engineer_emails (
     engineer_id INTEGER NOT NULL REFERENCES engineers(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_engineer_emails_engineer ON engineer_emails (engineer_id);
+CREATE TABLE IF NOT EXISTS teams (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE
+);
+CREATE TABLE IF NOT EXISTS team_members (
+    team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    engineer_id INTEGER NOT NULL REFERENCES engineers(id) ON DELETE CASCADE,
+    PRIMARY KEY (team_id, engineer_id)
+);
+CREATE INDEX IF NOT EXISTS idx_team_members_engineer ON team_members (engineer_id);
 """
 
 
@@ -77,8 +88,9 @@ def connect(
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(commit_files)")}
-    if "edits" not in columns:  # created before edits were measured
-        conn.execute("ALTER TABLE commit_files ADD COLUMN edits TEXT")
+    for column in ("edits", "recent"):  # databases from before these were measured
+        if column not in columns:
+            conn.execute(f"ALTER TABLE commit_files ADD COLUMN {column} TEXT")
 
 
 def repo_name_from_url(url: str) -> str:
@@ -135,8 +147,8 @@ def insert_commit(conn: sqlite3.Connection, repo_id: int, commit: CommitRecord) 
 def _insert_files(conn: sqlite3.Connection, commit_id: int, commit: CommitRecord) -> None:
     conn.executemany(
         "INSERT INTO commit_files "
-        "(commit_id, path, old_path, added, deleted, is_binary, is_rename, is_generated, edits) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "(commit_id, path, old_path, added, deleted, is_binary, is_rename, is_generated, edits, "
+        "recent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             (
                 commit_id,
@@ -148,6 +160,7 @@ def _insert_files(conn: sqlite3.Connection, commit_id: int, commit: CommitRecord
                 int(f.is_rename),
                 int(f.is_generated),
                 None if f.edits is None else json.dumps(f.edits),
+                None if f.recent is None else json.dumps(f.recent),
             )
             for f in commit.files
         ],
@@ -155,13 +168,21 @@ def _insert_files(conn: sqlite3.Connection, commit_id: int, commit: CommitRecord
 
 
 def has_unmeasured_files(conn: sqlite3.Connection, repo_id: int) -> bool:
-    """Whether some files were stored before separate edits were measured."""
+    """Whether some files were stored before edits and recent lines were measured."""
     row = conn.execute(
         "SELECT EXISTS (SELECT 1 FROM commit_files f JOIN commits c ON c.id = f.commit_id "
-        "WHERE c.repo_id = ? AND f.edits IS NULL)",
+        "WHERE c.repo_id = ? AND (f.edits IS NULL OR f.recent IS NULL))",
         (repo_id,),
     ).fetchone()
     return bool(row[0])
+
+
+def commit_origins(conn: sqlite3.Connection, repo_id: int) -> dict[str, tuple[str, datetime]]:
+    """Who wrote each stored commit and when, by sha."""
+    rows = conn.execute(
+        "SELECT sha, lower(author_email), authored_at FROM commits WHERE repo_id = ?", (repo_id,)
+    )
+    return {sha: (email, datetime.fromisoformat(at)) for sha, email, at in rows}
 
 
 def replace_files(conn: sqlite3.Connection, repo_id: int, commit: CommitRecord) -> None:

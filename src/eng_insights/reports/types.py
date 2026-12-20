@@ -72,6 +72,7 @@ class CommitImpact:
     edits: int  # separate places changed
     lines: int  # a replaced line counts once
     estimated: bool  # edits were never measured, so each file counts as one
+    reworked: int | None  # lines replaced that the same person had just written; None: not measured
 
 
 @dataclass(frozen=True)

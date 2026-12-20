@@ -25,6 +25,10 @@ class FileChange:
     old_path: str | None = None
     # Lines changed at each separate place in the file. None means not measured.
     edits: tuple[int, ...] | None = None
+    # (first line, count) of each block removed or replaced, numbered as before the commit.
+    removed: tuple[tuple[int, int], ...] = ()
+    # How many removed lines were recently written, by author email. None means not measured.
+    recent: dict[str, int] | None = None
 
 
 @dataclass(frozen=True)

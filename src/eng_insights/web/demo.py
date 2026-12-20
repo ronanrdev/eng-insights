@@ -8,7 +8,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
-from eng_insights import db
+from eng_insights import db, teams
 from eng_insights.models import CommitRecord, FileChange
 
 PEOPLE = (
@@ -18,6 +18,7 @@ PEOPLE = (
 BOTS = ("dependabot[bot]", "pre-commit-ci[bot]")
 # Repository name -> number of people who commit to it.
 REPOS = {"web-app": 12, "payments-api": 7, "infra": 3}
+TEAMS = {"Platform": PEOPLE[:7], "Payments": PEOPLE[5:]}
 DAYS = 182
 LAST_DAY = date(2026, 11, 30)
 SUBJECTS = (
@@ -40,22 +41,31 @@ def _edits(path: str, lines: int) -> tuple[int, ...]:
     return tuple(edits)
 
 
-def _measured(files: list[FileChange]) -> tuple[FileChange, ...]:
-    return tuple(replace(f, edits=_edits(f.path, max(f.added, f.deleted))) for f in files)
+def _measured(files: list[FileChange], author: str) -> tuple[FileChange, ...]:
+    """Add edits and rework. Each person has their own habit of rewriting recent code."""
+    habit = random.Random(author).uniform(0.02, 0.6)
+    return tuple(
+        replace(
+            f,
+            edits=_edits(f.path, max(f.added, f.deleted)),
+            recent={_email(author): round(f.deleted * habit)},
+        )
+        for f in files
+    )
 
 
-def _files(rng: random.Random, bot: bool) -> tuple[FileChange, ...]:
-    if bot:
+def _files(rng: random.Random, author: str) -> tuple[FileChange, ...]:
+    if author in BOTS:
         return _measured([
             FileChange("package-lock.json", rng.randint(5, 300), 5, is_generated=True),
-            FileChange("package.json", 1, 1)])  # fmt: skip
+            FileChange("package.json", 1, 1)], author)  # fmt: skip
     files = [
         FileChange(f"src/module_{n}.py", int(rng.lognormvariate(2.5, 1)), rng.randint(0, 25))
         for n in rng.sample(range(30), rng.randint(1, 5))
     ]
     if rng.random() < 0.1:
         files.append(FileChange("uv.lock", rng.randint(100, 900), 80, is_generated=True))
-    return _measured(files)
+    return _measured(files, author)
 
 
 def make_demo_db(path: str | Path) -> None:
@@ -65,15 +75,20 @@ def make_demo_db(path: str | Path) -> None:
     try:
         db.init_schema(conn)
         with conn:
+            ids = {}
             for name in PEOPLE + BOTS:
                 cur = conn.execute(
                     "INSERT INTO engineers (display_name, is_bot) VALUES (?, ?)",
                     (name, int(name in BOTS)),
                 )
+                ids[name] = cur.lastrowid
                 conn.execute(
                     "INSERT INTO engineer_emails (email, engineer_id) VALUES (?, ?)",
                     (_email(name), cur.lastrowid),
                 )
+            for team, members in TEAMS.items():
+                team_id = teams.create_team(conn, team)
+                teams.update_team(conn, team_id, team, [ids[name] for name in members])
             for repo, team_size in REPOS.items():
                 _add_repo(conn, rng, repo, PEOPLE[:team_size])
     finally:
@@ -109,7 +124,7 @@ def _add_repo(conn, rng: random.Random, repo: str, team: tuple[str, ...]) -> Non
                 authored_at=when.isoformat(),
                 message="Merge branch" if merge else
                 "Bump dependencies" if author in BOTS else rng.choice(SUBJECTS),
-                files=() if merge else _files(rng, author in BOTS),
+                files=() if merge else _files(rng, author),
             )  # fmt: skip
             db.insert_commit(conn, repo_id, record)
     db.mark_synced(conn, repo_id, sha, f"{LAST_DAY.isoformat()}T20:00:00+00:00")

@@ -192,6 +192,11 @@ def merge_engineers(conn: sqlite3.Connection, keep_id: int, remove_id: int) -> N
     conn.execute(
         "UPDATE engineer_emails SET engineer_id = ? WHERE engineer_id = ?", (keep_id, remove_id)
     )
+    conn.execute(
+        "INSERT OR IGNORE INTO team_members (team_id, engineer_id) "
+        "SELECT team_id, ? FROM team_members WHERE engineer_id = ?",
+        (keep_id, remove_id),
+    )
     conn.execute("DELETE FROM engineers WHERE id = ?", (remove_id,))
 
 

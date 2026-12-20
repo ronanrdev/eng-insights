@@ -114,3 +114,17 @@ details { margin-top: 16px; font-size: 14px; }
 details p, details ul { max-width: 75ch; }
 #tip { position: fixed; z-index: 3; display: grid; gap: 2px; max-width: 360px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--muted); border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; pointer-events: none; }
 #tip[hidden] { display: none; }
+
+[hidden] { display: none !important; }
+fieldset { min-width: 0; margin: 20px 0; padding: 0; border: 0; }
+legend { padding: 0; }
+.people .scroll { max-height: 420px; border: 1px solid var(--grid); border-radius: 6px; }
+.people label { display: flex; align-items: baseline; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--grid); cursor: pointer; }
+.people label:hover { background: var(--page); }
+.people label > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.primary { border-color: var(--link); color: var(--link); font-weight: 600; }
+.axes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 14px; }
+select { margin-left: 4px; padding: 6px 8px; border: 1px solid var(--grid); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; }
+.scatter { height: 460px; }
+.corners { display: flex; justify-content: space-between; gap: 16px; }
+.corners :last-child { text-align: right; }

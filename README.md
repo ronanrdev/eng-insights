@@ -119,7 +119,11 @@ commit, sized by impact. Each repository also has an overview and its own **Acti
 for every file after the first (`reports/impact.py`). Databases from before this was added fill in the
 missing measurements on their next sync.
 
+**Admin** creates teams and chooses who is in them. **Teams** plots a team's members on two measures, by
+default total impact against rework: the share of changed lines that replaced the person's own code from
+the last 21 days. See `reports/team.py`.
+
 ## Not built yet
 
-Teams, a page for correcting engineers, co-author trailers, PR and review
+A page for correcting engineers, co-author trailers, PR and review
 data, non-default branches, and authentication (the web UI is for localhost only).

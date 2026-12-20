@@ -131,7 +131,7 @@ accepting `--repo URL` (repeatable), `--since`, `--until`, `--days` (recent only
 ### Requirement: Commit impact
 The system SHALL give each counted commit an impact: log2(1 + lines) summed over its separate edits,
 plus 2 for each changed file after the first. Generated and binary files do not count. Impact MUST be
-returned with the files, edits and lines behind it, and MUST NOT be totalled per person.
+returned with the files, edits and lines behind it. Only the team view totals it per person.
 
 #### Scenario: Scattered beats bulk
 - **WHEN** one commit adds 100 lines in one block and another changes 40 lines in 8 places across 3 files

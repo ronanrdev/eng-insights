@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% macro corner(x_good, y_good) -%}
+{%- set x_high = (view.x.better == "high") == x_good -%}
+{%- set y_high = (view.y.better == "high") == y_good -%}
+{{ "High" if x_high else "Low" }} {{ view.x.short }}, {{ "high" if y_high else "low" }} {{ view.y.short }}
+{%- endmacro %}
+{% macro axis(key, label, chosen) %}
+<label>{{ label }} <select name="{{ key }}">
+  {% for m in metrics.values() %}<option value="{{ m.key }}" {% if m.key == chosen.key %}selected{% endif %}>{{ m.label }}</option>
+  {% endfor %}
+</select></label>
+{% endmacro %}
+{% block title %}{{ team["name"] if team else "Teams" }} · eng-insights{% endblock %}
+{% block head %}{% if team and view.plotted %}<script src="/static/vendor/chart.umd.min.js" defer></script>{% endif %}
+<script src="/static/team.js" defer></script>{% endblock %}
+{% block content %}
+{% if not team %}
+<h1>Teams</h1>
+<p class="card">There are no teams yet. <a href="/admin/teams">Create a team</a> to compare its members.</p>
+{% else %}
+<div class="heading"><h1>{{ team["name"] }}</h1><a href="/admin/teams/{{ team["id"] }}">Edit team</a></div>
+{% if teams|length > 1 %}
+<nav class="filters" aria-label="Teams"><span class="group">
+  {% for t in teams %}<a href="{{ link("/teams/%d" % t["id"]) }}" {% if t["id"] == team["id"] %}aria-current="page"{% endif %}>{{ t["name"] }}</a>
+  {% endfor %}
+</span></nav>
+{% endif %}
+<div class="filters">
+  <span class="group">
+    {% for key, label in spans.items() %}<a href="{{ link(days=key) }}" {% if view.span == key %}aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </span>
+  <form class="axes" method="get">
+    <input type="hidden" name="days" value="{{ view.span }}">
+    {{ axis("x", "Across", view.x) }}
+    {{ axis("y", "Up", view.y) }}
+    <button>Update</button>
+  </form>
+  {% if view.since %}<span class="muted">{{ view.since|day }} to {{ view.last_day|day }} (UTC)</span>{% endif %}
+</div>
+{% if view.unmeasured %}
+<p class="card">Some commits were synced before rework was measured and are left out of it. <a href="/">Open each repository</a> and choose Sync again.</p>
+{% endif %}
+{% if not view.members %}
+<p class="card">This team has no members yet. <a href="/admin/teams/{{ team["id"] }}">Choose its members</a>.</p>
+{% else %}
+<section class="card">
+  <h2>{{ view.x.label }} and {{ view.y.label|lower }}</h2>
+  {% if view.plotted %}
+  <div class="corners muted small" aria-hidden="true"><span>{{ corner(false, true) }}</span><strong>{{ corner(true, true) }}</strong></div>
+  <div class="chart scatter"><canvas data-scatter-url="{{ link("/api/teams/%d/scatter" % team["id"]) }}" role="img" aria-label="{{ view.x.label }} and {{ view.y.label|lower }} for each member. The numbers are in the table below."></canvas></div>
+  <div class="corners muted small" aria-hidden="true"><span>{{ corner(false, false) }}</span><span>{{ corner(true, false) }}</span></div>
+  <p class="muted small">{% if view.x.better == "low" or view.y.better == "low" %}The rework axis is flipped, so less rework is {{ "further right" if view.x.better == "low" else "higher up" }}. {% endif %}Dashed lines mark the middle of this team, so someone is always on the lower side, however good the team is.</p>
+  <noscript><p>The chart needs JavaScript. The table below has the numbers.</p></noscript>
+  {% else %}
+  <p>Nobody in this team committed in this period. Try a longer one.</p>
+  {% endif %}
+  <div class="scroll" tabindex="0" role="region" aria-label="Members table">
+  <table>
+    <thead><tr><th scope="col">Member</th>{% for m in metrics.values() %}<th scope="col">{{ m.label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for m in view.members %}
+    <tr><th scope="row">{{ m.name }}</th><td>{{ m.impact|dec }}</td><td>{{ m.rework|dec }}{{ "%" if m.rework is not none }}</td><td>{{ m.typical_impact|dec }}</td><td>{{ m.commits|num }}</td><td>{{ m.active_days|num }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <details>
+    <summary>How these are worked out</summary>
+    <ul>
+      <li><strong>Impact (total)</strong> adds up the impact of each commit, across all repositories. One commit counts for at most {{ max_impact }}, so a single automatic reformat cannot decide the result. Impact is explained on the <a href="/activity">Activity</a> page.</li>
+      <li><strong>Rework</strong> is the share of the lines someone changed that replaced or deleted code they had written themselves in the previous 21 days. Changing a colleague's recent code does not count against either person.</li>
+      <li>Merge commits are not counted. Generated and binary files are left out of impact and rework.</li>
+    </ul>
+    <p>Read this as a prompt for a conversation, not a verdict. Someone who commits in small steps shows more rework than someone who squashes the same work into one commit. Reviewing, mentoring, design and hard-to-find fixes hardly show here at all.</p>
+  </details>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -72,11 +72,9 @@ def build_grid(
     since = last_day - timedelta(days=days - 1)
     columns = [since + timedelta(days=n) for n in range(days)]
 
-    found = queries.commit_impacts(
+    commits = queries.commit_impacts(
         conn, replace(everything, since=since, until=last_day + timedelta(days=1))
     )
-    # A fork holds the same commits as its source; show each one once.
-    commits = list({item.commit.sha: item for item in reversed(found)}.values())[::-1]
     people: dict[int, list[CommitImpact]] = defaultdict(list)
     for item in commits:
         people[item.commit.engineer_id].append(item)

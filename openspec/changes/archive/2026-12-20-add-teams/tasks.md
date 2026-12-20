@@ -1,0 +1,4 @@
+- [x] 1.1 Measure recent lines during sync, and fill in older databases.
+- [x] 1.2 Teams and the admin screen.
+- [x] 1.3 Member measures and the team graph.
+- [x] 1.4 Tests for every scenario, README, full `pytest` and `ruff check src`.
