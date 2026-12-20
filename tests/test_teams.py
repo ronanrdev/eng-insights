@@ -20,9 +20,9 @@ def edited(lines, recent=None, path="a.py"):
 
 COMMITS = [
     {"by": "Ann", "at": "2026-03-10T09:00:00+00:00",
-     "files": [edited(7, {"ann@example.com": 2, "bob@example.com": 4})]},
+     "files": [edited(127, {"ann@example.com": 32, "bob@example.com": 64})]},
     {"by": "Ann", "at": "2026-03-11T09:00:00+00:00", "repo": "acme/two", "files": [edited(1)]},
-    {"by": "Bob", "at": "2026-03-11T09:00:00+00:00", "files": [edited(3)]},
+    {"by": "Bob", "at": "2026-03-11T09:00:00+00:00", "files": [edited(127)]},
 ]  # fmt: skip
 
 
@@ -132,8 +132,8 @@ def stats(conn, commits):
 def test_stats_cover_every_repository_and_only_own_rework(db_conn):
     members, unmeasured = stats(db_conn, COMMITS)
     ann = members["Ann"]
-    assert (ann.commits, ann.active_days, ann.impact, ann.typical_impact) == (2, 2, 4, 2)
-    assert ann.rework == 25  # 2 of 8 lines; the 4 lines by Bob do not count
+    assert (ann.commits, ann.active_days, ann.impact, ann.typical_impact) == (2, 2, 8, 4)
+    assert ann.rework == 25  # 32 of 128 lines; the 64 lines by Bob do not count
     assert members["Bob"].rework == 0
     assert (members["Cat"].commits, members["Cat"].impact, members["Cat"].rework) == (0, None, None)
     assert unmeasured is False
@@ -152,7 +152,7 @@ def test_unmeasured_commits_are_left_out_of_rework(db_conn):
 
 
 def test_rework_follows_merged_emails(db_conn):
-    commit = {"by": "Ann", "at": COMMITS[0]["at"], "files": [edited(10, {"old@example.com": 5})]}
+    commit = {"by": "Ann", "at": COMMITS[0]["at"], "files": [edited(100, {"old@example.com": 50})]}
     ids = seed(db_conn, [commit], {"Ann": False})
     db_conn.execute("INSERT INTO engineer_emails VALUES ('old@example.com', ?)", (ids["Ann"],))
     row = db_conn.execute("SELECT id, display_name FROM engineers").fetchall()
@@ -168,8 +168,8 @@ def test_scatter_defaults_to_impact_and_rework(client):
     body = client.get("/api/teams/1/scatter").json()
     assert (body["x"]["key"], body["x"]["better"]) == ("impact", "high")
     assert (body["y"]["key"], body["y"]["better"]) == ("rework", "low")
-    assert (body["x"]["median"], body["y"]["median"]) == (3, 12.5)
-    assert [(m["name"], m["x"], m["y"]) for m in body["members"]] == [("Ann", 4, 25), ("Bob", 2, 0)]
+    assert (body["x"]["median"], body["y"]["median"]) == (7.5, 12.5)
+    assert [(m["name"], m["x"], m["y"]) for m in body["members"]] == [("Ann", 8, 25), ("Bob", 7, 0)]
 
 
 def test_team_page_lists_everyone_and_names_the_good_corner(client):
@@ -221,3 +221,56 @@ def test_demo_has_teams(tmp_path):
     make_demo_db(tmp_path / "demo.db")
     client = TestClient(create_app(tmp_path / "demo.db", tmp_path))
     assert len(client.get("/api/teams/1/scatter").json()["members"]) == 7
+
+
+@pytest.mark.parametrize(("lines", "rework"), [(99, None), (100, 10)])
+def test_rework_needs_enough_code(db_conn, lines, rework):
+    commit = {"by": "Ann", "at": COMMITS[0]["at"], "files": [edited(lines, {"ann@example.com": 10})]}
+    members, _ = stats(db_conn, [commit])
+    assert members["Ann"].rework == rework
+
+
+@pytest.fixture
+def small_client(tmp_path):
+    """Ann has plenty of code, Bob only a little."""
+    path = tmp_path / "small.db"
+    conn = db.connect(path)
+    db.init_schema(conn)
+    seed(conn, [*COMMITS[:2], {**COMMITS[2], "files": [edited(5)]}], PEOPLE)
+    conn.close()
+    return TestClient(create_app(path, tmp_path), follow_redirects=False)
+
+
+def test_people_with_little_code_are_named_below_the_rework_graph(small_client):
+    create(small_client)
+    body = small_client.get("/api/teams/1/scatter").json()
+    assert [m["name"] for m in body["members"]] == ["Ann"]
+    assert "Not on the graph: Bob." in small_client.get("/teams/1").text
+
+
+def test_little_code_does_not_matter_for_other_measures(small_client):
+    create(small_client)
+    body = small_client.get("/api/teams/1/scatter?x=impact&y=commits").json()
+    assert [m["name"] for m in body["members"]] == ["Ann", "Bob"]
+    assert "Not on the graph" not in small_client.get("/teams/1?x=impact&y=commits").text
+
+
+def test_nobody_has_enough_code(small_client):
+    create(small_client, members=(2,))
+    html = small_client.get("/teams/1").text
+    assert "changed enough code" in html and "<canvas" not in html
+
+
+def test_skewed_measures_are_spread_out_unless_asked_not_to(client):
+    create(client)
+
+    def logarithmic(query):
+        body = client.get(f"/api/teams/1/scatter?{query}").json()
+        return body["x"]["logarithmic"], body["y"]["logarithmic"]
+
+    assert logarithmic("") == logarithmic("scale=banana") == (True, False)
+    assert logarithmic("x=commits&y=impact") == (True, True)
+    assert logarithmic("scale=even") == (False, False)
+    page = client.get("/teams/1?scale=even").text
+    assert 'name="scale" value="even"' in page
+    assert "spread out:" in client.get("/teams/1").text and "spread out:" not in page

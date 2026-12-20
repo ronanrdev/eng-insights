@@ -4,13 +4,15 @@
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const round = (value) => value.toLocaleString("en-GB", { maximumFractionDigits: 1 });
 
+const shown = (metric, value) => metric.logarithmic ? Math.max(1, value) : value;
+
 // Tints the better half of both axes and draws the medians, behind the points.
 const quadrants = {
   id: "quadrants",
   beforeDatasetsDraw({ ctx, chartArea: area, scales }, _args, { data }) {
     if (data.x.median === null) return;
-    const x = scales.x.getPixelForValue(data.x.median);
-    const y = scales.y.getPixelForValue(data.y.median);
+    const x = scales.x.getPixelForValue(shown(data.x, data.x.median));
+    const y = scales.y.getPixelForValue(shown(data.y, data.y.median));
     ctx.save();
     ctx.fillStyle = css("--link");
     ctx.globalAlpha = 0.07;
@@ -60,32 +62,45 @@ const names = {
   },
 };
 
+// 1, 2, 5, 10, 20, 50... up to 50 million.
+const STEPS = Array.from({ length: 24 }, (_, n) => [1, 2, 5][n % 3] * 10 ** Math.floor(n / 3));
+const stepBelow = (value) => STEPS.findLast((s) => s <= value) ?? 1;
+const stepAbove = (value) => STEPS.find((s) => s >= value) ?? STEPS.at(-1);
+
 function draw(canvas, data) {
   const ink = css("--muted");
-  const axis = ({ label, unit, better }) => ({
+  const range = (key) => {
+    const values = data.members.map((member) => Math.max(1, member[key]));
+    // Round steps (1, 2, 5, 10, 20...) either side of the values, with some room for the points.
+    return { min: stepBelow(Math.min(...values) / 1.2), max: stepAbove(Math.max(...values) * 1.2) };
+  };
+  const axis = (key, { label, unit, better, logarithmic }) => ({
     reverse: better === "low",
-    beginAtZero: true,
-    grace: "8%",
+    ...(logarithmic ? { type: "logarithmic", ...range(key) } : { beginAtZero: true, grace: "8%" }),
     title: { display: true, text: label, color: ink },
     grid: { color: css("--grid") },
-    ticks: { color: ink, callback: (value) => round(value) + unit },
+    afterBuildTicks: (scale) => {
+      if (logarithmic) scale.ticks = STEPS.filter((s) => s >= scale.min && s <= scale.max).map((s) => ({ value: s }));
+    },
+    ticks: { color: ink, autoSkip: !logarithmic, callback: (value) => round(value) + unit },
   });
   const value = (metric, number) => `${metric.label}: ${round(number)}${metric.unit}`;
   return new Chart(canvas, {
     type: "scatter",
-    data: { datasets: [{ data: data.members, clip: false, pointRadius: 6, pointHoverRadius: 8, pointHitRadius: 10, backgroundColor: css("--link"), borderColor: css("--surface"), borderWidth: 2, hoverBorderWidth: 2 }] },
+    // A logarithmic axis cannot show 0, so such points sit at 1. The tooltip has the real value.
+    data: { datasets: [{ data: data.members.map((m) => ({ ...m, real: m, x: shown(data.x, m.x), y: shown(data.y, m.y) })), clip: false, pointRadius: 6, pointHoverRadius: 8, pointHitRadius: 10, backgroundColor: css("--link"), borderColor: css("--surface"), borderWidth: 2, hoverBorderWidth: 2 }] },
     options: {
       animation: false,
       maintainAspectRatio: false,
       layout: { padding: { top: 10, right: 12 } },
-      scales: { x: axis(data.x), y: axis(data.y) },
+      scales: { x: axis("x", data.x), y: axis("y", data.y) },
       plugins: {
         legend: { display: false },
         quadrants: { data },
         tooltip: {
           displayColors: false,
           callbacks: {
-            label: ({ raw }) => [raw.name, value(data.x, raw.x), value(data.y, raw.y)],
+            label: ({ raw }) => [raw.name, value(data.x, raw.real.x), value(data.y, raw.real.y)],
           },
         },
       },

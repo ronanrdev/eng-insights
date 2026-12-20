@@ -1,0 +1,4 @@
+- [x] 1.1 Recognise Copilot as a bot.
+- [x] 1.2 Minimum code for rework.
+- [x] 1.3 Logarithmic axes with a switch.
+- [x] 1.4 Tests for every scenario, full `pytest` and `ruff check src`.

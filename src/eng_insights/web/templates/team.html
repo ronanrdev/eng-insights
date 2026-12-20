@@ -32,10 +32,17 @@
   </span>
   <form class="axes" method="get">
     <input type="hidden" name="days" value="{{ view.span }}">
+    <input type="hidden" name="scale" value="{{ view.scale }}">
     {{ axis("x", "Across", view.x) }}
     {{ axis("y", "Up", view.y) }}
     <button>Update</button>
   </form>
+  {% if view.x.skewed or view.y.skewed %}
+  <span class="group" role="group" aria-label="Scale">
+    <a href="{{ link(scale="spread") }}" {% if view.scale == "spread" %}aria-current="true"{% endif %}>Spread out</a>
+    <a href="{{ link(scale="even") }}" {% if view.scale == "even" %}aria-current="true"{% endif %}>Even scale</a>
+  </span>
+  {% endif %}
   {% if view.since %}<span class="muted">{{ view.since|day }} to {{ view.last_day|day }} (UTC)</span>{% endif %}
 </div>
 {% if view.unmeasured %}
@@ -51,9 +58,15 @@
   <div class="chart scatter"><canvas data-scatter-url="{{ link("/api/teams/%d/scatter" % team["id"]) }}" role="img" aria-label="{{ view.x.label }} and {{ view.y.label|lower }} for each member. The numbers are in the table below."></canvas></div>
   <div class="corners muted small" aria-hidden="true"><span>{{ corner(false, false) }}</span><span>{{ corner(true, false) }}</span></div>
   <p class="muted small">{% if view.x.better == "low" or view.y.better == "low" %}The rework axis is flipped, so less rework is {{ "further right" if view.x.better == "low" else "higher up" }}. {% endif %}Dashed lines mark the middle of this team, so someone is always on the lower side, however good the team is.</p>
+  {% if view.scale == "spread" and (view.x.skewed or view.y.skewed) %}
+  <p class="muted small">The {{ [view.x, view.y]|selectattr("skewed")|map(attribute="short")|join(" and ") }} {{ "axes are" if view.x.skewed and view.y.skewed else "axis is" }} spread out: each labelled step is about double the one before, so gaps between people are bigger than they look.</p>
+  {% endif %}
   <noscript><p>The chart needs JavaScript. The table below has the numbers.</p></noscript>
   {% else %}
-  <p>Nobody in this team committed in this period. Try a longer one.</p>
+  <p>{{ "Nobody in this team changed enough code in this period to judge their rework." if view.left_off else "Nobody in this team committed in this period." }} Try a longer one.</p>
+  {% endif %}
+  {% if view.left_off %}
+  <p class="small">Not on the graph: {{ view.left_off|map(attribute="name")|join(", ") }}. Rework needs at least {{ min_lines }} changed lines in the period to mean anything.</p>
   {% endif %}
   <div class="scroll" tabindex="0" role="region" aria-label="Members table">
   <table>
@@ -69,7 +82,7 @@
     <summary>How these are worked out</summary>
     <ul>
       <li><strong>Impact (total)</strong> adds up the impact of each commit, across all repositories. One commit counts for at most {{ max_impact }}, so a single automatic reformat cannot decide the result. Impact is explained on the <a href="/activity">Activity</a> page.</li>
-      <li><strong>Rework</strong> is the share of the lines someone changed that replaced or deleted code they had written themselves in the previous 21 days. Changing a colleague's recent code does not count against either person.</li>
+      <li><strong>Rework</strong> is the share of the lines someone changed that replaced or deleted code they had written themselves in the previous 21 days. Changing a colleague's recent code does not count against either person. It is only shown for people with at least {{ min_lines }} changed lines. If your team squashes each pull request into one commit, rewriting done during review is invisible here.</li>
       <li>Merge commits are not counted. Generated and binary files are left out of impact and rework.</li>
     </ul>
     <p>Read this as a prompt for a conversation, not a verdict. Someone who commits in small steps shows more rework than someone who squashes the same work into one commit. Reviewing, mentoring, design and hard-to-find fixes hardly show here at all.</p>

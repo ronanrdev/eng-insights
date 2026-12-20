@@ -12,7 +12,9 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 BOT_SUFFIX = "[bot]"
-BOT_NAMES = frozenset({"dependabot", "renovate", "github-actions", "greenkeeper", "snyk-bot"})
+BOT_NAMES = frozenset(
+    {"copilot", "dependabot", "renovate", "github-actions", "greenkeeper", "snyk-bot"}
+)
 
 _NOREPLY = re.compile(r"(?:\d+\+)?([^@]+)@users\.noreply\.github\.com", re.IGNORECASE)
 # SQLite's lower() only changes ASCII, and reports join on it, so match that exactly.

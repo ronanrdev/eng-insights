@@ -15,11 +15,13 @@ from eng_insights.reports.types import ActivityFilter, CommitImpact
 
 # One huge commit, often an automatic reformat, should not decide a person's total.
 MAX_COMMIT_IMPACT = 100
+# With less code than this, a handful of lines decides the percentage.
+MIN_REWORK_LINES = 100
 
 
 @dataclass(frozen=True)
 class MemberStats:
-    """`None` means there is nothing to work the value out from."""
+    """`None` means there is too little to work the value out from."""
 
     engineer_id: int
     name: str
@@ -37,15 +39,16 @@ class Metric:
     short: str
     better: Literal["high", "low"]
     unit: str = ""
+    skewed: bool = False  # a few people are often far ahead, so a logarithmic axis helps
 
 
 METRICS = {
     metric.key: metric
     for metric in (
-        Metric("impact", "Impact (total)", "impact", "high"),
+        Metric("impact", "Impact (total)", "impact", "high", skewed=True),
         Metric("rework", "Rework", "rework", "low", "%"),
         Metric("typical_impact", "Impact per commit (median)", "impact per commit", "high"),
-        Metric("commits", "Commits", "commit count", "high"),
+        Metric("commits", "Commits", "commit count", "high", skewed=True),
         Metric("active_days", "Active days", "active days", "high"),
     )
 }
@@ -62,7 +65,9 @@ def _stats(engineer_id: int, name: str, commits: Sequence[CommitImpact]) -> Memb
         active_days=len({c.commit.authored_at[:10] for c in commits}),
         impact=sum(impacts) if commits else None,
         typical_impact=median(impacts) if commits else None,
-        rework=min(100.0, 100 * sum(c.reworked for c in measured) / lines) if lines else None,
+        rework=min(100.0, 100 * sum(c.reworked for c in measured) / lines)
+        if lines >= MIN_REWORK_LINES
+        else None,
     )
 
 

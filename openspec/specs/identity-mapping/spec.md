@@ -77,7 +77,7 @@ emails were joined to an existing or sibling engineer by name.
 ### Requirement: Bot detection
 The system SHALL flag an engineer as a bot when discovery first creates it and any of
 its emails or its display name matches a bot pattern: email local part or name ending in
-`[bot]`; email local part or name equal (case-insensitive) to `dependabot`, `renovate`,
+`[bot]`; email local part or name equal (case-insensitive) to `copilot`, `dependabot`, `renovate`,
 `github-actions`, `greenkeeper`, or `snyk-bot`. Manual flag changes MUST persist and
 MUST NOT be overridden by later discovery.
 
@@ -93,6 +93,10 @@ MUST NOT be overridden by later discovery.
 #### Scenario: Manual override persists
 - **WHEN** an engineer is manually marked as a bot (or unmarked) and discovery runs again
 - **THEN** the manual setting is unchanged
+
+#### Scenario: Copilot
+- **WHEN** discovery sees `198982749+Copilot@users.noreply.github.com`
+- **THEN** the engineer is flagged as a bot
 
 ### Requirement: Merging and renaming engineers
 The system SHALL let a user merge one engineer into another, moving every email and

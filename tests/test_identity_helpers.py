@@ -27,6 +27,7 @@ def test_noreply_username(email, username):
     ("name", "email", "expected"),
     [
         ("x", "49699333+dependabot[bot]@users.noreply.github.com", True),
+        ("Copilot", "198982749+Copilot@users.noreply.github.com", True),
         ("x", "66853113+pre-commit-ci[bot]@users.noreply.github.com", True),
         ("Custom[bot]", "a@example.com", True),
         ("Renovate", "a@example.com", True),
