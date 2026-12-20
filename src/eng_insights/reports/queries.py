@@ -121,7 +121,21 @@ def leaderboard(
 
 
 def _period_start(day: date, period: Period) -> date:
+    if period == "month":
+        return day.replace(day=1)
     return day - timedelta(days=day.weekday()) if period == "week" else day
+
+
+def _periods(first: date, last: date, period: Period) -> list[date]:
+    """The start of every period from the one holding `first` to the one holding `last`."""
+    # From any period's start, this many days later is always inside the next period.
+    step = timedelta(days={"day": 1, "week": 7, "month": 31}[period])
+    start, end = _period_start(first, period), _period_start(last, period)
+    starts = []
+    while start <= end:
+        starts.append(start)
+        start = _period_start(start + step, period)
+    return starts
 
 
 def commit_series(
@@ -137,9 +151,7 @@ def commit_series(
         if flt.until
         else date.fromisoformat(commits[-1]["authored_at"][:10])
     )
-    step = timedelta(days=7 if period == "week" else 1)
-    start, end = _period_start(first, period), _period_start(last, period)
-    periods = [start + step * n for n in range((end - start) // step + 1)]
+    periods = _periods(first, last, period)
 
     points = []
     groups = _by_engineer(commits).items()

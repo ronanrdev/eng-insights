@@ -1,23 +1,24 @@
-// Draws each <canvas data-series-url> as a stacked weekly bar chart.
+// Draws each <canvas data-series-url> as a stacked bar chart, weekly or monthly.
 "use strict";
 
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-function dayLabel(iso, withYear) {
-  const options = { day: "numeric", month: "short", timeZone: "UTC" };
-  if (withYear) options.year = "numeric";
+function periodLabel(iso, period, withYear) {
+  const options = { month: "short", timeZone: "UTC" };
+  if (period === "week") options.day = "numeric";
+  if (period === "month" || withYear) options.year = "numeric";
   return new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", options);
 }
 
 function draw(canvas, data) {
-  const weeks = data.periods.length;
+  const count = data.periods.length;
   const bar = (label, values, color) => ({
     label,
     data: values,
     backgroundColor: color,
     borderColor: css("--surface"),
     // Gaps between segments, unless the bars are too thin to spare the pixels.
-    borderWidth: weeks > 60 ? 0 : 1,
+    borderWidth: count > 60 ? 0 : 1,
     borderSkipped: false,
     maxBarThickness: 32,
   });
@@ -31,13 +32,13 @@ function draw(canvas, data) {
   const axis = (text) => ({ stacked: true, title: { display: true, text, color: ink } });
   return new Chart(canvas, {
     type: "bar",
-    data: { labels: data.periods.map((p) => dayLabel(p, weeks > 60)), datasets },
+    data: { labels: data.periods.map((p) => periodLabel(p, data.period, count > 60)), datasets },
     options: {
       animation: false,
       maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
       scales: {
-        x: { ...axis("Week starting"), grid: { display: false }, ticks: { color: ink, maxRotation: 0, autoSkipPadding: 16 } },
+        x: { ...axis(data.period === "month" ? "Month" : "Week starting"), grid: { display: false }, ticks: { color: ink, maxRotation: 0, autoSkipPadding: 16 } },
         y: { ...axis("Commits"), beginAtZero: true, grid: { color: css("--grid") }, ticks: { color: ink, precision: 0 } },
       },
       plugins: {

@@ -65,7 +65,7 @@ display name ascending. Median uses the standard median; p90 uses nearest-rank
 
 ### Requirement: Dense time series
 `commit_series` SHALL return, for each engineer with at least one counted commit in the
-filter, one point per period (`day` or `week`, weeks starting Monday, all UTC) between the
+filter, one point per period (`day`, `week` or `month`, weeks starting Monday, all UTC) between the
 range start and end, with zeros for empty periods. When `since`/`until` are omitted, the range
 is the first to last counted commit. Each point has engineer id and name, period start date,
 commits, lines added, lines deleted.
@@ -77,6 +77,10 @@ commits, lines added, lines deleted.
 #### Scenario: Week boundaries
 - **WHEN** commits occur on Sunday 2026-01-04 and Monday 2026-01-05 (UTC)
 - **THEN** they fall in different weeks starting 2025-12-29 and 2026-01-05
+
+#### Scenario: Monthly points
+- **WHEN** an engineer commits on 2026-01-31 and 2026-03-01 and the period is `month`
+- **THEN** there are points for 2026-01-01, 2026-02-01 (zero), and 2026-03-01
 
 #### Scenario: Every engineer has the same periods
 - **WHEN** two engineers are included in a 4-week range

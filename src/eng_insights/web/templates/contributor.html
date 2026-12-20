@@ -16,7 +16,7 @@
   {{ ui.tile("Median commit size", row.median_size|num) }}
   {{ ui.tile("P90 commit size", row.p90_size|num) }}
 </dl>
-{{ ui.chart("Commits per week", link("/api/repos/%d/engineers/%d/series" % (repo["id"], engineer_id))) }}
+{{ ui.chart("Commits per %s" % view.period, link("/api/repos/%d/engineers/%d/series" % (repo["id"], engineer_id)), view.period) }}
 <section class="card">
   <h2>Commits</h2>
   {% if recent|length > feed_limit %}<p class="muted small">Latest {{ feed_limit }} of {{ recent|length|num }}.</p>{% endif %}

@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import sqlite3
 import sys
-from collections.abc import Sequence
 from datetime import date
 
 from eng_insights import db
 from eng_insights.reports import queries
 from eng_insights.reports.types import ActivityFilter
+from eng_insights.tables import print_table
+
+EMPTY = "no matching commits"
 
 
 def _positive_int(text: str) -> int:
@@ -37,21 +39,6 @@ def add_report_parser(subparsers: argparse._SubParsersAction) -> None:
             parser.add_argument("--days", type=_positive_int, default=14)
 
 
-def _print_table(headers: Sequence[str], rows: Sequence[Sequence[object]]) -> None:
-    """Numbers align right, everything else left."""
-    if not rows:
-        print("no matching commits")
-        return
-    widths = [max(len(str(cell)) for cell in column) for column in zip(headers, *rows, strict=True)]
-    numeric = [isinstance(cell, int | float) for cell in rows[0]]
-    for row in (headers, *rows):
-        cells = [
-            str(cell).rjust(width) if right else str(cell).ljust(width)
-            for cell, width, right in zip(row, widths, numeric, strict=True)
-        ]
-        print("  ".join(cells).rstrip())
-
-
 def run_report(args: argparse.Namespace, conn: sqlite3.Connection) -> int:
     repo_ids = None
     if args.repo:
@@ -64,25 +51,28 @@ def run_report(args: argparse.Namespace, conn: sqlite3.Connection) -> int:
     flt = ActivityFilter(repo_ids, args.since, args.until, include_bots=args.include_bots)
 
     if args.report == "leaderboard":
-        _print_table(
+        print_table(
             ("engineer", "commits", "added", "deleted", "files", "active days", "median", "p90",
              "first", "last"),
             [(r.name, r.commits, r.lines_added, r.lines_deleted, r.files_touched, r.active_days,
               r.median_size, r.p90_size, r.first_commit[:10], r.last_commit[:10])
              for r in queries.leaderboard(conn, flt, args.metric)],
+            EMPTY,
         )  # fmt: skip
     elif args.report == "weekly":
         points = [p for p in queries.commit_series(conn, flt) if p.commits]
         points.sort(key=lambda p: p.period_start)
-        _print_table(
+        print_table(
             ("week of", "engineer", "commits", "added", "deleted"),
             [(p.period_start, p.name, p.commits, p.lines_added, p.lines_deleted) for p in points],
+            EMPTY,
         )
     else:
-        _print_table(
+        print_table(
             ("when (UTC)", "repository", "sha", "engineer", "added", "deleted", "files", "subject"),
             [(c.authored_at[:16].replace("T", " "), c.repo_name, c.sha[:7], c.engineer_name,
               c.lines_added, c.lines_deleted, c.files_touched, c.subject)
              for c in queries.recent_commits(conn, flt, args.days)],
+            EMPTY,
         )  # fmt: skip
     return 0

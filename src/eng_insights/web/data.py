@@ -8,10 +8,18 @@ from datetime import date, datetime, timedelta
 
 from eng_insights import db
 from eng_insights.reports import queries
-from eng_insights.reports.types import ActivityFilter, LeaderRow, RecentCommit, SeriesPoint
+from eng_insights.reports.types import (
+    ActivityFilter,
+    LeaderRow,
+    Period,
+    RecentCommit,
+    SeriesPoint,
+)
 from eng_insights.web.ranges import normalise_range_key, resolve_range
 
 PALETTE_SIZE = 8
+# Weekly bars for longer ranges than this would be too thin to read.
+MAX_WEEKLY_DAYS = 730
 SORTS = ("commits", "lines", "active_days")
 _MAX_ID = 2**63 - 1
 
@@ -30,6 +38,12 @@ class View:
     sort: str
     flt: ActivityFilter
     anchor: date | None  # UTC date of the latest counted commit
+
+    @property
+    def period(self) -> Period:
+        since, until = self.flt.since, self.flt.until
+        long = since and until and (until - since).days > MAX_WEEKLY_DAYS
+        return "month" if long else "week"
 
     @property
     def bounds(self) -> dict[str, str | None]:
@@ -115,7 +129,7 @@ def _series_payload(
     view: View, named: list[list[SeriesPoint]], rest: list[list[SeriesPoint]], slots: dict[int, int]
 ) -> dict:
     return {
-        "period": "week",
+        "period": view.period,
         **view.bounds,
         "periods": [p.period_start.isoformat() for p in named[0]] if named else [],
         "series": [
@@ -132,7 +146,7 @@ def _series_payload(
 
 
 def series(conn: sqlite3.Connection, view: View, top: int = PALETTE_SIZE) -> dict:
-    groups = _grouped(queries.commit_series(conn, view.flt))
+    groups = _grouped(queries.commit_series(conn, view.flt, view.period))
     return _series_payload(view, groups[:top], groups[top:], color_slots(conn, view))
 
 
@@ -154,10 +168,10 @@ def contributor_view(conn: sqlite3.Connection, view: View, engineer_id: int) -> 
 def contributor_series(conn: sqlite3.Connection, view: View, engineer_id: int) -> dict:
     """One series, coloured as on the dashboard (no slot if the dashboard folds it into Other)."""
     own, name = contributor_view(conn, view, engineer_id)
-    points = queries.commit_series(conn, own.flt)
+    points = queries.commit_series(conn, own.flt, view.period)
     if not points:
         # Nothing in range: borrow the repository's periods so the chart shows zeros.
-        groups = _grouped(queries.commit_series(conn, view.flt))
+        groups = _grouped(queries.commit_series(conn, view.flt, view.period))
         points = [replace(p, engineer_id=engineer_id, name=name, commits=0, lines_added=0,
                           lines_deleted=0) for p in (groups[0] if groups else [])]  # fmt: skip
     return _series_payload(view, [points] if points else [], [], color_slots(conn, view))

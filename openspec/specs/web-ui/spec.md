@@ -1,4 +1,11 @@
-## ADDED Requirements
+# web-ui Specification
+
+## Purpose
+
+Let a person add a public GitHub repository and browse who contributes to it, and how that
+changes over time, in a local web application.
+
+## Requirements
 
 ### Requirement: Local-only server
 The system SHALL provide `eng-insights serve` accepting `--db`, `--cache-dir`, `--host`
@@ -66,7 +73,7 @@ At most one sync runs per repository at a time.
 
 ### Requirement: Repository dashboard
 `GET /repos/{id}` SHALL show: summary tiles (counted commits, contributors, first and last commit
-date, bot commits excluded); a stacked bar chart of commits per week by contributor (the top 8 by
+date, bot commits excluded); a stacked bar chart of commits by contributor per week, or per month when the range is longer than 730 days (the top 8 by
 commits in range plus an "Other" group); the contributor table; and the recent activity feed.
 Unknown ids return 404. A repository that has not synced shows a sync prompt rather than empty charts.
 
@@ -77,6 +84,10 @@ Unknown ids return 404. A repository that has not synced shows a sync prompt rat
 #### Scenario: Top eight plus Other
 - **WHEN** a repository has 12 contributors with commits in range
 - **THEN** the chart has 8 named series plus "Other" containing the remaining 4
+
+#### Scenario: Long ranges use months
+- **WHEN** the range covers more than 730 days
+- **THEN** the dashboard and contributor charts show one bar per month and say so
 
 #### Scenario: Unknown repository
 - **WHEN** `/repos/999` is requested and no such repository exists
@@ -124,8 +135,8 @@ column that merges several measures into one number.
 - **THEN** the caption mentions merge commits, bots, and generated files
 
 ### Requirement: Contributor page
-`GET /repos/{id}/engineers/{engineer_id}` SHALL show that contributor's summary numbers, a weekly
-commits chart for the selected range, and their recent commits (date, subject, lines changed).
+`GET /repos/{id}/engineers/{engineer_id}` SHALL show that contributor's summary numbers, a
+commits chart (weekly or monthly, as on the dashboard) for the selected range, and their recent commits (date, subject, lines changed).
 Unknown engineers return 404.
 
 #### Scenario: Contributor page content

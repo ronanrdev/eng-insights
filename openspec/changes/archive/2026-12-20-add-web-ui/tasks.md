@@ -23,9 +23,9 @@
 
 ## 5. Wrap-up
 
-- [ ] 5.1 Full `pytest` and `ruff check src` green.
-- [ ] 5.2 Manual check on real data: run `serve --db click.db`, open the dashboard, and confirm the numbers match `report leaderboard` for the same range. Save a screenshot of the dashboard.
-- [ ] 5.3 Review against the spec scenarios, then `openspec validate add-web-ui` and archive.
+- [x] 5.1 Full `pytest` and `ruff check src` green.
+- [x] 5.2 Manual check on real data: run `serve --db click.db`, open the dashboard, and confirm the numbers match `report leaderboard` for the same range. Save a screenshot of the dashboard.
+- [x] 5.3 Review against the spec scenarios, then `openspec validate add-web-ui` and archive.
 
 > Parallel note: after 1.1 and 1.3, tasks 1.2, 2.1, 2.2, 2.3 are all independent. 3.x and 4.x can run side by side
 > using the JSON contract and the demo database. The only hard dependency on the other changes is real data:

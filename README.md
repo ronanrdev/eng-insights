@@ -1,10 +1,8 @@
 # eng-insights
 
 Internal tool that surfaces git activity per engineer and team as **conversation
-starters, not a leaderboard**. Ingestion (`add-repo`,
-`sync`) is done; the activity queries and web UI work on demo data.
-Real repositories need identity mapping (`openspec/changes/add-identity-mapping`) before
-their commits can be counted.
+starters, not a leaderboard**. It syncs git repositories,
+matches commits to people, and shows the results in a local web UI and on the command line.
 
 ## Layout
 
@@ -102,12 +100,13 @@ openspec archive add-repo-ingestion
 export GITHUB_TOKEN=...          # only needed for private repos
 python3 -m eng_insights add-repo https://github.com/your-org/your-repo.git
 python3 -m eng_insights sync
-sqlite3 eng_insights.db "select author_email, count(*) from commits group by 1 order by 2 desc"
+python3 -m eng_insights report leaderboard --since 2026-01-01   # also: weekly, recent
+python3 -m eng_insights engineers list                          # also: merge, unmerge, rename, mark-bot
 ```
 
 Run these from the repo root with `PYTHONPATH=src` (or `pip install -e .`).
 
-## Web UI (in progress)
+## Web UI
 
 ```bash
 pip install -e '.[dev,web]'
@@ -115,7 +114,7 @@ eng-insights demo-db demo.db      # made-up data
 eng-insights serve --db demo.db   # http://127.0.0.1:8000
 ```
 
-## Not in this change
+## Not built yet
 
-Identity mapping (multiple emails per engineer, bots), teams, reports, complexity
-scoring, PR and review data, and non-default branches. Author emails are stored raw.
+Teams, a page for correcting engineers, co-author trailers, complexity scoring, PR and review
+data, non-default branches, and authentication (the web UI is for localhost only).

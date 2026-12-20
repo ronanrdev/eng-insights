@@ -222,3 +222,14 @@ def test_overview_totals(db_conn):
     assert (overview.commits, overview.contributors, overview.bot_commits_excluded) == (10, 3, 4)
     with_bots = repo_overview(db_conn, ActivityFilter(include_bots=True))
     assert (with_bots.commits, with_bots.bot_commits_excluded) == (14, 0)
+
+
+def test_monthly_series(db_conn):
+    days = ["2025-12-31", "2026-01-31", "2026-03-01"]
+    seed(db_conn, [{"by": "A", "at": at(d)} for d in days], {"A": False})
+    assert [(p.period_start.isoformat(), p.commits) for p in commit_series(db_conn, ALL, "month")] == [
+        ("2025-12-01", 1),
+        ("2026-01-01", 1),
+        ("2026-02-01", 0),
+        ("2026-03-01", 1),
+    ]

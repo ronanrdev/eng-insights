@@ -63,7 +63,7 @@ exactly what is shown.
  "since": "2026-07-04", "until": "2026-10-02"}
 ```
 
-`GET /api/repos/{id}/series?top=8` (weekly)
+`GET /api/repos/{id}/series?top=8` (`period` is `week`, or `month` when the range exceeds 730 days)
 ```json
 {"period": "week", "since": "2026-07-04", "until": "2026-10-02",
  "periods": ["2026-06-29", "2026-07-06"],

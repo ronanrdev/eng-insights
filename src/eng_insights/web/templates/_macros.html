@@ -12,11 +12,11 @@
 </nav>
 {% endmacro %}
 
-{% macro chart(title, url) %}
+{% macro chart(title, url, period) %}
 <section class="card">
   <h2>{{ title }}</h2>
   <div class="chart"><canvas data-series-url="{{ url }}" role="img" aria-label="{{ title }}. The numbers are in the table below."></canvas></div>
-  <p class="muted small">Weeks start on Monday. The first and last week may be partial.</p>
+  <p class="muted small">{% if period == "week" %}Weeks start on Monday. {% endif %}The first and last {{ period }} may be partial.</p>
   <noscript><p>The chart needs JavaScript. The table below has the numbers.</p></noscript>
 </section>
 {% endmacro %}

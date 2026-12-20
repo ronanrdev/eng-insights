@@ -304,3 +304,18 @@ def test_forms_from_other_sites_are_refused(make_client, fake_sync):
     assert evil.status_code == 403
     assert repos(client) == []
     assert client.post("/repos", data=data, headers={"origin": "http://testserver"}).is_redirect
+
+
+# Long ranges
+
+
+@pytest.mark.parametrize(("first", "period"), [("2024-01-02", "week"), ("2024-01-01", "month")])
+def test_ranges_over_730_days_use_months(make_client, first, period):
+    commits = [{"by": "A", "at": f"{d}T10:00:00+00:00"} for d in (first, "2025-12-31")]
+    client = make_client(commits, {"A": False})
+    for path in ("series", "engineers/1/series"):
+        body = client.get(f"/api/repos/1/{path}?range=all").json()
+        assert body["period"] == period
+        assert sum(body["series"][0]["commits"]) == 2
+    for page in ("/repos/1", "/repos/1/engineers/1"):
+        assert f"Commits per {period}" in client.get(f"{page}?range=all").text

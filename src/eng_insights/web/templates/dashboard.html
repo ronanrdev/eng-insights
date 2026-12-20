@@ -36,7 +36,7 @@
 {% if not overview.commits %}
 <p class="card">{{ stored_commits|num }} commits are stored, but none can be counted yet.
   {% if overview.bot_commits_excluded %}All of them are by bots or are merges.
-  {% else %}They have not been matched to people.{% endif %}</p>
+  {% else %}They have not been matched to people. Sync again to match them.{% endif %}</p>
 {% else %}
 <dl class="tiles">
   {{ ui.tile("Commits", overview.commits|num) }}
@@ -46,7 +46,7 @@
   {{ ui.tile("Bot commits excluded", overview.bot_commits_excluded|num) }}
 </dl>
 
-{{ ui.chart("Commits per week by contributor", link("/api/repos/%d/series" % repo["id"])) }}
+{{ ui.chart("Commits per %s by contributor" % view.period, link("/api/repos/%d/series" % repo["id"]), view.period) }}
 
 <section class="card">
   <div class="heading">

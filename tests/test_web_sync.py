@@ -1,6 +1,4 @@
-import sys
 import threading
-import types
 
 import pytest
 
@@ -22,8 +20,7 @@ def registered(make_repo, tmp_path):
     conn.close()
 
 
-def test_successful_sync_without_discovery(registered, monkeypatch):
-    monkeypatch.delitem(sys.modules, "eng_insights.identity", raising=False)
+def test_successful_sync_stores_commits_and_engineers(registered):
     path, conn, repo_id = registered
     registry = SyncRegistry()
     assert registry.get(repo_id).state == "idle"
@@ -34,19 +31,7 @@ def test_successful_sync_without_discovery(registered, monkeypatch):
     assert (status.state, status.error) == ("done", None)
     assert status.started_at <= status.finished_at
     assert db.count_commits(conn, repo_id) == 1
-
-
-def test_discovery_runs_and_is_committed(registered, monkeypatch):
-    path, conn, repo_id = registered
-    fake = types.ModuleType("eng_insights.identity")
-    fake.discover_engineers = lambda c: c.execute("UPDATE repos SET name = 'discovered'")
-    monkeypatch.setitem(sys.modules, "eng_insights.identity", fake)
-    registry = SyncRegistry()
-
-    start_sync(registry, path, repo_id).join(30)
-
-    assert registry.get(repo_id).state == "done"
-    assert db.get_repo(conn, repo_id)["name"] == "discovered"
+    assert conn.execute("SELECT display_name FROM engineers").fetchall()[0][0] == "Alice Example"
 
 
 def test_only_one_sync_per_repository(registered, monkeypatch):

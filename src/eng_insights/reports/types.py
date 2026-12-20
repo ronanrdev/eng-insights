@@ -7,7 +7,7 @@ from datetime import date
 from typing import Literal
 
 Metric = Literal["commits", "lines", "active_days"]
-Period = Literal["day", "week"]
+Period = Literal["day", "week", "month"]
 
 
 @dataclass(frozen=True)

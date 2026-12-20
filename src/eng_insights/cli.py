@@ -7,8 +7,10 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from eng_insights import db
+from eng_insights.identity_cli import add_identity_parsers, run_discovery, run_engineers
 from eng_insights.ingestion.clone import cache_path_for
 from eng_insights.ingestion.sync import sync_repo
+from eng_insights.report_cli import add_report_parser, run_report
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -20,6 +22,8 @@ def build_parser() -> argparse.ArgumentParser:
     add.add_argument("url")
     sync = sub.add_parser("sync")
     sync.add_argument("--repo")
+    add_identity_parsers(sub)
+    add_report_parser(sub)
     serve = sub.add_parser("serve", help="start the local web UI")
     # SUPPRESS keeps a value given before the subcommand from being reset to the default.
     serve.add_argument("--db", default=argparse.SUPPRESS)
@@ -92,6 +96,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"registered {db.repo_name_from_url(args.url)}")
             return 0
 
+        if args.command == "discover":
+            run_discovery(conn)
+            return 0
+        if args.command == "engineers":
+            return run_engineers(args, conn)
+        if args.command == "report":
+            return run_report(args, conn)
+
         if args.repo:
             row = db.find_repo_by_url(conn, args.repo)
             if row is None:
@@ -114,6 +126,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 continue
             suffix = " [full resync]" if r.full_resync else ""
             print(f"synced {repo['name']}: {r.new_commits} new commits ({r.total_commits} total){suffix}")
+        run_discovery(conn)
         return 1 if failed else 0
     finally:
         conn.close()

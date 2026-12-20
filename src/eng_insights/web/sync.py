@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import os
-import sqlite3
 import threading
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -13,6 +12,7 @@ from typing import Literal
 
 from eng_insights import db
 from eng_insights.git import redact
+from eng_insights.identity import discover_engineers
 from eng_insights.ingestion.sync import sync_repo
 
 log = logging.getLogger("eng_insights.web.sync")
@@ -61,25 +61,14 @@ class SyncRegistry:
             )
 
 
-def _discover(conn: sqlite3.Connection) -> None:
-    """Map commit emails to engineers, if that change has landed."""
-    try:
-        from eng_insights.identity import discover_engineers
-    except ModuleNotFoundError as exc:
-        if exc.name != "eng_insights.identity":
-            raise
-        return
-    with conn:
-        discover_engineers(conn)
-
-
 def _run(registry: SyncRegistry, db_path: Path, repo_id: int) -> None:
     token = os.environ.get("GITHUB_TOKEN")
     try:
         conn = db.connect(db_path, wal=True)
         try:
             sync_repo(conn, repo_id, token)
-            _discover(conn)
+            with conn:
+                discover_engineers(conn)
         finally:
             conn.close()
     except Exception as exc:  # noqa: BLE001 - shown on the dashboard instead of killing the thread

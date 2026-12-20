@@ -1,4 +1,11 @@
-## ADDED Requirements
+# identity-mapping Specification
+
+## Purpose
+
+Group the raw author emails in commits into engineers, flag bots, and let a person correct
+the result, so per-person numbers are right.
+
+## Requirements
 
 ### Requirement: Automatic engineer discovery
 The system SHALL ensure that every distinct author email in `commits` (compared
@@ -25,7 +32,7 @@ MUST NOT change existing mappings.
 ### Requirement: GitHub noreply addresses
 The system SHALL treat `<digits>+<user>@users.noreply.github.com` and
 `<user>@users.noreply.github.com` as the same person, comparing the username
-case-insensitively. Other domains are never merged automatically.
+case-insensitively. Addresses on other domains are never merged by username.
 
 #### Scenario: Both noreply forms map to one engineer
 - **WHEN** commits exist under `1234+Alice@users.noreply.github.com` and `alice@users.noreply.github.com`
