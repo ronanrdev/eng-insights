@@ -9,3 +9,7 @@ eng_insights.db
 .aider*
 !.aider.model.settings.yml
 .DS_Store
+demo.db
+*.db-wal
+*.db-shm
+click.db
