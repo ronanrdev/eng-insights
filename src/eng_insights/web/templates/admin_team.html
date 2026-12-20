@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ team["name"] }} · eng-insights{% endblock %}
+{% block head %}<script src="/static/admin.js" defer></script>{% endblock %}
+{% block content %}
+<p><a href="/admin/teams">← All teams</a></p>
+<h1>Edit {{ team["name"] }}</h1>
+<form class="card" method="post" action="/admin/teams/{{ team["id"] }}">
+  <label for="name"><strong>Name</strong></label>
+  <div class="field">
+    <input id="name" name="name" value="{{ name }}" required maxlength="80" autocomplete="off"
+           {% if error %}aria-invalid="true" aria-describedby="name-error"{% endif %}>
+  </div>
+  {% if error %}<p id="name-error" class="error">{{ error }}</p>{% endif %}
+  <fieldset class="people">
+    <legend><strong>Members</strong> <span class="muted" id="chosen" aria-live="polite">{{ chosen|length }} chosen</span></legend>
+    {% if people %}
+    <div class="field"><input id="filter" type="search" placeholder="Find by name or email" aria-label="Find by name or email" autocomplete="off" hidden></div>
+    <div class="scroll" tabindex="0" role="region" aria-label="People">
+      {% for person in people %}
+      <label><input type="checkbox" name="member" value="{{ person["id"] }}" {% if person["id"] in chosen %}checked{% endif %}>
+        <span>{{ person["display_name"] }} <span class="muted small">{{ person["emails"] }}</span></span>
+        <span class="muted small">{{ person["commit_count"]|num }} commit{{ "" if person["commit_count"] == 1 else "s" }}</span></label>
+      {% endfor %}
+    </div>
+    <p class="muted small">People appear here once a repository they commit to is synced. Someone can be in several teams.</p>
+    {% else %}
+    <p>There is nobody to choose yet. <a href="/">Add a repository</a> first.</p>
+    {% endif %}
+  </fieldset>
+  <button class="primary">Save team</button>
+</form>
+<details>
+  <summary>Delete this team</summary>
+  <form method="post" action="/admin/teams/{{ team["id"] }}/delete">
+    <p>This removes the team only. Its people and their commits stay.</p>
+    <button>Delete {{ team["name"] }}</button>
+  </form>
+</details>
+{% endblock %}

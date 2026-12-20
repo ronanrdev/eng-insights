@@ -9,6 +9,7 @@ from eng_insights import db
 from eng_insights.git import GitError, run_git
 from eng_insights.ingestion.clone import ensure_clone
 from eng_insights.ingestion.gitlog import read_commits
+from eng_insights.ingestion.rework import measure_recent
 from eng_insights.models import SyncResult
 
 log = logging.getLogger("eng_insights.sync")
@@ -37,7 +38,12 @@ def sync_repo(conn: sqlite3.Connection, repo_id: int, token: str | None = None) 
             full_resync = True
             last = None
 
-    commits = read_commits(clone_path, f"{last}..HEAD" if last else "HEAD")
+    # Commits stored before edits and recent lines were measured: read the whole history once more.
+    backfill = last is not None and db.has_unmeasured_files(conn, repo_id)
+    commits = read_commits(clone_path, f"{last}..HEAD" if last and not backfill else "HEAD")
+    commits = measure_recent(
+        clone_path, commits, db.commit_origins(conn, repo_id) if last and not backfill else None
+    )
 
     inserted = 0
     with conn:
@@ -46,6 +52,8 @@ def sync_repo(conn: sqlite3.Connection, repo_id: int, token: str | None = None) 
         for commit in commits:
             if db.insert_commit(conn, repo_id, commit):
                 inserted += 1
+            elif backfill:
+                db.replace_files(conn, repo_id, commit)
         db.mark_synced(conn, repo_id, head)
 
     total = db.count_commits(conn, repo_id)

@@ -1,18 +1,18 @@
 # eng-insights
 
 Internal tool that surfaces git activity per engineer and team as **conversation
-starters, not a leaderboard**. This repo currently contains the first OpenSpec
-change, `add-repo-ingestion`: specs, interface stubs, and failing tests. A local
-model fills in the stubs one task at a time.
+starters, not a leaderboard**. It syncs git repositories,
+matches commits to people, and shows the results in a local web UI and on the command line.
 
 ## Layout
 
 ```
 openspec/
   config.yaml                         project context for OpenSpec
-  changes/add-repo-ingestion/         proposal, spec scenarios, design, tasks
-src/eng_insights/                     stubs (raise NotImplementedError) + models.py
-tests/                                114 tests encoding the spec scenarios
+  specs/                              specs of finished changes
+  changes/                            proposal, spec scenarios, design, tasks per change
+src/eng_insights/                     the package; web/ is the local web UI
+tests/                                tests encoding the spec scenarios
 CONVENTIONS.md                        rules the local model must follow
 scripts/aider-task.sh                 runs one task through Aider + Ollama
 .aider.model.settings.yml             sets the Ollama context window for Aider
@@ -97,15 +97,33 @@ openspec archive add-repo-ingestion
 ## Using it
 
 ```bash
-export GITHUB_TOKEN=...          # only needed for private repos
+export GITHUB_TOKEN=...          # only needed for private repos; only sent to github.com
 python3 -m eng_insights add-repo https://github.com/your-org/your-repo.git
 python3 -m eng_insights sync
-sqlite3 eng_insights.db "select author_email, count(*) from commits group by 1 order by 2 desc"
+python3 -m eng_insights report leaderboard --since 2026-01-01   # also: weekly, recent
+python3 -m eng_insights engineers list                          # also: merge, unmerge, rename, mark-bot
 ```
 
 Run these from the repo root with `PYTHONPATH=src` (or `pip install -e .`).
 
-## Not in this change
+## Web UI
 
-Identity mapping (multiple emails per engineer, bots), teams, reports, complexity
-scoring, PR and review data, and non-default branches. Author emails are stored raw.
+```bash
+pip install -e '.[dev,web]'
+eng-insights demo-db demo.db      # made-up data
+eng-insights serve --db demo.db   # http://127.0.0.1:8000
+```
+
+**Activity** shows every repository together: a row per person, a column per day and a circle per
+commit, sized by impact. Each repository also has an overview and its own **Activity by day** page. Impact adds log2(1 + lines) for every separate edit, plus 2
+for every file after the first (`reports/impact.py`). Databases from before this was added fill in the
+missing measurements on their next sync.
+
+**Admin** creates teams and chooses who is in them. **Teams** plots a team's members on two measures, by
+default total impact against rework: the share of changed lines that replaced the person's own code from
+the last 21 days. See `reports/team.py`.
+
+## Not built yet
+
+A page for correcting engineers, co-author trailers, PR and review
+data, non-default branches, and authentication (the web UI is for localhost only).
