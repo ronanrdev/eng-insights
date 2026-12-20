@@ -14,7 +14,14 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from eng_insights import teams
 from eng_insights.identity import list_engineers
 from eng_insights.reports import queries
-from eng_insights.reports.team import MAX_COMMIT_IMPACT, METRICS, MemberStats, Metric, member_stats
+from eng_insights.reports.team import (
+    MAX_COMMIT_IMPACT,
+    METRICS,
+    MIN_REWORK_LINES,
+    MemberStats,
+    Metric,
+    member_stats,
+)
 from eng_insights.reports.types import ActivityFilter
 from eng_insights.web.data import NotFound
 from eng_insights.web.deps import get_conn
@@ -111,6 +118,7 @@ class TeamView:
     until: date | None  # exclusive
     members: list[MemberStats]
     unmeasured: bool
+    scale: str  # "spread" makes skewed measures logarithmic; "even" does not
 
     @property
     def last_day(self) -> date | None:
@@ -126,9 +134,19 @@ class TeamView:
             and getattr(m, self.y.key) is not None
         ]
 
+    @property
+    def left_off(self) -> list[MemberStats]:
+        """People who committed, but not enough to judge one of the measures."""
+        return [m for m in self.members if m.commits and m not in self.plotted]
+
 
 def get_team_view(
-    conn: Conn, team: Team, days: str | None = None, x: str | None = None, y: str | None = None
+    conn: Conn,
+    team: Team,
+    days: str | None = None,
+    x: str | None = None,
+    y: str | None = None,
+    scale: str | None = None,
 ) -> TeamView:
     """Unusable values fall back to defaults. The period ends at the latest commit by anyone."""
     span = days if days in SPANS else DEFAULT_SPAN
@@ -136,13 +154,14 @@ def get_team_view(
     y_metric = METRICS.get(y or "", METRICS["rework"])
     if x_metric is y_metric:
         y_metric = METRICS["impact" if x_metric.key == "rework" else "rework"]
+    scale = "even" if scale == "even" else "spread"
     last = queries.repo_overview(conn, ActivityFilter()).last_commit
     if last is None:
-        return TeamView(span, x_metric, y_metric, None, None, [], False)
+        return TeamView(span, x_metric, y_metric, None, None, [], False, scale)
     until = date.fromisoformat(last[:10]) + timedelta(days=1)
     since = until - timedelta(days=int(span))
     stats, unmeasured = member_stats(conn, teams.team_members(conn, team["id"]), since, until)
-    return TeamView(span, x_metric, y_metric, since, until, stats, unmeasured)
+    return TeamView(span, x_metric, y_metric, since, until, stats, unmeasured, scale)
 
 
 View = Annotated[TeamView, Depends(get_team_view)]
@@ -158,7 +177,7 @@ def first_team(request: Request, conn: Conn):
 
 @router.get("/teams/{team_id:int}", response_class=HTMLResponse)
 def team_page(request: Request, conn: Conn, team: Team, view: View) -> HTMLResponse:
-    current = {"days": view.span, "x": view.x.key, "y": view.y.key}
+    current = {"days": view.span, "x": view.x.key, "y": view.y.key, "scale": view.scale}
     context = {
         "team": team,
         "teams": teams.list_teams(conn),
@@ -166,6 +185,7 @@ def team_page(request: Request, conn: Conn, team: Team, view: View) -> HTMLRespo
         "metrics": METRICS,
         "spans": SPANS,
         "max_impact": MAX_COMMIT_IMPACT,
+        "min_lines": MIN_REWORK_LINES,
         "link": linker(request, current),
     }
     return render(request, "team.html", context)
@@ -175,7 +195,11 @@ def team_page(request: Request, conn: Conn, team: Team, view: View) -> HTMLRespo
 def scatter(view: View) -> dict:
     def axis(metric: Metric) -> dict:
         values = [getattr(m, metric.key) for m in view.plotted]
-        return {**asdict(metric), "median": median(values) if len(values) > 1 else None}
+        return {
+            **asdict(metric),
+            "logarithmic": metric.skewed and view.scale == "spread",
+            "median": median(values) if len(values) > 1 else None,
+        }
 
     return {
         "since": view.since,
