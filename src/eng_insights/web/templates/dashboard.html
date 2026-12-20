@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% set running = sync.state == "running" %}
+{% block title %}{{ repo["name"] }} · eng-insights{% endblock %}
+{% block head %}
+{% if running %}<meta http-equiv="refresh" content="3">{% endif %}
+{% if overview.commits %}{{ ui.chart_scripts() }}{% endif %}
+{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>{{ repo["name"] }}</h1>
+  {% if not running and sync.state != "error" %}
+  <form method="post" action="/repos/{{ repo["id"] }}/sync">
+    {% if repo["last_synced_at"] %}<span class="muted">Synced {{ repo["last_synced_at"]|day }}</span>{% endif %}
+    <button>{{ "Sync again" if repo["last_synced_at"] else "Sync" }}</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if running %}
+<p class="card" role="status">Syncing… this page updates itself. A large repository can take a few minutes.</p>
+{% elif sync.state == "error" %}
+<form class="card" method="post" action="/repos/{{ repo["id"] }}/sync">
+  <p class="error">The sync failed: {{ sync.error }}</p>
+  <button>Retry</button>
+</form>
+{% endif %}
+
+{% if not stored_commits %}
+  {% if sync.state == "done" %}<p>This repository has no commits yet.</p>
+  {% elif sync.state == "idle" %}<p>This repository is not synced yet. Sync it to see its activity.</p>{% endif %}
+{% else %}
+{% call ui.filters(view, link) %}
+<a class="toggle" href="{{ link(bots=0 if view.bots else 1) }}">{{ "Hide bots" if view.bots else "Include bots" }}</a>
+{% endcall %}
+{% if not overview.commits %}
+<p class="card">{{ stored_commits|num }} commits are stored, but none can be counted yet.
+  {% if overview.bot_commits_excluded %}All of them are by bots or are merges.
+  {% else %}They have not been matched to people.{% endif %}</p>
+{% else %}
+<dl class="tiles">
+  {{ ui.tile("Commits", overview.commits|num) }}
+  {{ ui.tile("Contributors", overview.contributors|num) }}
+  {{ ui.tile("First commit in range", overview.first_commit|day) }}
+  {{ ui.tile("Last commit", overview.last_commit|day) }}
+  {{ ui.tile("Bot commits excluded", overview.bot_commits_excluded|num) }}
+</dl>
+
+{{ ui.chart("Commits per week by contributor", link("/api/repos/%d/series" % repo["id"])) }}
+
+<section class="card">
+  <div class="heading">
+    <h2>Contributors</h2>
+    <span class="group" role="group" aria-label="Sort by">
+      {% for key, label in [("commits", "Commits"), ("lines", "Lines changed"), ("active_days", "Active days")] %}
+      <a href="{{ link(sort=key) }}" {% if view.sort == key %}aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </span>
+  </div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Contributors table">
+  <table>
+    <caption>Merge commits{{ "" if view.bots else " and bots" }} are not counted. Generated and binary files are left out of
+      lines, files and commit sizes. Commit size is lines added plus deleted. These numbers start conversations; they do not measure performance.</caption>
+    <thead><tr>
+      <th scope="col">Contributor</th><th scope="col">Commits</th><th scope="col">Lines added</th>
+      <th scope="col">Lines deleted</th><th scope="col">Files touched</th><th scope="col">Active days</th>
+      <th scope="col">Median commit size</th><th scope="col">P90 commit size</th>
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+      <th scope="row"><span class="dot" style="background: var(--series-{{ slots.get(row.engineer_id, "other") }})"></span><a href="{{ link("/repos/%d/engineers/%d" % (repo["id"], row.engineer_id)) }}">{{ row.name }}</a></th>
+      <td>{{ row.commits|num }}</td><td>{{ row.lines_added|num }}</td><td>{{ row.lines_deleted|num }}</td>
+      <td>{{ row.files_touched|num }}</td><td>{{ row.active_days|num }}</td>
+      <td>{{ row.median_size|num }}</td><td>{{ row.p90_size|num }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Recent commits</h2>
+  <p class="muted small">The 14 days up to {{ view.anchor|day }}{% if recent|length > feed_limit %}, latest {{ feed_limit }} of {{ recent|length|num }}{% endif %}.</p>
+  <ul class="feed">
+    {% for c in recent[:feed_limit] %}
+    <li><span class="muted">{{ c.authored_at|day }}</span> <span class="subject">{{ c.subject }}</span>
+      <a href="{{ link("/repos/%d/engineers/%d" % (repo["id"], c.engineer_id)) }}">{{ c.engineer_name }}</a>
+      <span class="muted lines">+{{ c.lines_added|num }} −{{ c.lines_deleted|num }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

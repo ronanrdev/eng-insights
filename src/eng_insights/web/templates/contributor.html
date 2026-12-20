@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}{{ name }} · {{ repo["name"] }}{% endblock %}
+{% block head %}{{ ui.chart_scripts() }}{% endblock %}
+{% block content %}
+<p><a href="{{ link("/repos/%d" % repo["id"]) }}">← {{ repo["name"] }}</a></p>
+<h1>{{ name }}</h1>
+{{ ui.filters(view, link) }}
+{% if row %}
+<dl class="tiles">
+  {{ ui.tile("Commits", row.commits|num) }}
+  {{ ui.tile("Lines added", row.lines_added|num) }}
+  {{ ui.tile("Lines deleted", row.lines_deleted|num) }}
+  {{ ui.tile("Files touched", row.files_touched|num) }}
+  {{ ui.tile("Active days", row.active_days|num) }}
+  {{ ui.tile("Median commit size", row.median_size|num) }}
+  {{ ui.tile("P90 commit size", row.p90_size|num) }}
+</dl>
+{{ ui.chart("Commits per week", link("/api/repos/%d/engineers/%d/series" % (repo["id"], engineer_id))) }}
+<section class="card">
+  <h2>Commits</h2>
+  {% if recent|length > feed_limit %}<p class="muted small">Latest {{ feed_limit }} of {{ recent|length|num }}.</p>{% endif %}
+  <div class="scroll" tabindex="0" role="region" aria-label="Commits table">
+  <table>
+    <caption>Merge commits are not counted. Generated and binary files are left out of the line counts.</caption>
+    <thead><tr><th scope="col">Date (UTC)</th><th scope="col" class="text">Subject</th><th scope="col">Lines added</th><th scope="col">Lines deleted</th></tr></thead>
+    <tbody>
+    {% for c in recent[:feed_limit] %}
+    <tr><th scope="row">{{ c.authored_at|day }}</th><td class="text">{{ c.subject }}</td><td>{{ c.lines_added|num }}</td><td>{{ c.lines_deleted|num }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% else %}
+<p class="card">{{ name }} has no commits in this range. Try a longer one.</p>
+{% endif %}
+{% endblock %}

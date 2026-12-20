@@ -41,6 +41,16 @@ CREATE TABLE IF NOT EXISTS commit_files (
     is_generated INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_commit_files_commit ON commit_files (commit_id);
+CREATE TABLE IF NOT EXISTS engineers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    display_name TEXT NOT NULL,
+    is_bot INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS engineer_emails (
+    email TEXT PRIMARY KEY,
+    engineer_id INTEGER NOT NULL REFERENCES engineers(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_engineer_emails_engineer ON engineer_emails (engineer_id);
 """
 
 

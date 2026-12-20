@@ -1,6 +1,6 @@
 ## 1. Schema
 
-- [ ] 1.1 Append the `engineers` / `engineer_emails` DDL from design.md to `SCHEMA` in `src/eng_insights/db.py`. Done when: existing `tests/test_db.py` still passes and the tables exist after `init_schema`.
+- [x] 1.1 Append the `engineers` / `engineer_emails` DDL from design.md to `SCHEMA` in `src/eng_insights/db.py`. Done when: existing `tests/test_db.py` still passes and the tables exist after `init_schema`.
 
 ## 2. Pure helpers (no database)
 

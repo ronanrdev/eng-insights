@@ -1,0 +1,31 @@
+{% macro filters(view, link) %}
+<nav class="filters" aria-label="Filters">
+  <span class="group">
+    {% for key, label in [("14d", "14 days"), ("90d", "90 days"), ("1y", "1 year"), ("all", "All time")] %}
+    <a href="{{ link(range=key) }}" {% if view.range == key %}aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </span>
+  {{ caller() if caller }}
+  {% if view.anchor %}
+  <span class="muted">{{ view.flt.since|day }} to {{ view.anchor|day }} (UTC)</span>
+  {% endif %}
+</nav>
+{% endmacro %}
+
+{% macro chart(title, url) %}
+<section class="card">
+  <h2>{{ title }}</h2>
+  <div class="chart"><canvas data-series-url="{{ url }}" role="img" aria-label="{{ title }}. The numbers are in the table below."></canvas></div>
+  <p class="muted small">Weeks start on Monday. The first and last week may be partial.</p>
+  <noscript><p>The chart needs JavaScript. The table below has the numbers.</p></noscript>
+</section>
+{% endmacro %}
+
+{% macro tile(label, value) %}
+<div class="card tile"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+{% endmacro %}
+
+{% macro chart_scripts() %}
+<script src="/static/vendor/chart.umd.min.js" defer></script>
+<script src="/static/app.js" defer></script>
+{% endmacro %}

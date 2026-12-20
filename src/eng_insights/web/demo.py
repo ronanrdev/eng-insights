@@ -10,20 +10,6 @@ from pathlib import Path
 from eng_insights import db
 from eng_insights.models import CommitRecord, FileChange
 
-# Contract DDL from openspec/changes/add-identity-mapping/design.md.
-ENGINEER_TABLES = """
-CREATE TABLE IF NOT EXISTS engineers (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    display_name TEXT NOT NULL,
-    is_bot INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS engineer_emails (
-    email TEXT PRIMARY KEY,
-    engineer_id INTEGER NOT NULL REFERENCES engineers(id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_engineer_emails_engineer ON engineer_emails (engineer_id);
-"""
-
 PEOPLE = (
     "Ada Moreno", "Ben Okafor", "Chloe Lindqvist", "Dev Raman", "Elif Kaya", "Femi Adeyemi",
     "Grace Holt", "Hiro Tanabe", "Ines Duarte", "Jonas Weber", "Kira Novak", "Liam Byrne",
@@ -62,7 +48,6 @@ def make_demo_db(path: str | Path) -> None:
     conn = db.connect(path)
     try:
         db.init_schema(conn)
-        conn.executescript(ENGINEER_TABLES)
         with conn:
             for name in PEOPLE + BOTS:
                 cur = conn.execute(

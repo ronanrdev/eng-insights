@@ -67,13 +67,15 @@ exactly what is shown.
 ```json
 {"period": "week", "since": "2026-07-04", "until": "2026-10-02",
  "periods": ["2026-06-29", "2026-07-06"],
- "series": [{"engineer_id": 3, "name": "David Lord", "commits": [4, 7], "lines": [120, 310]}],
+ "series": [{"engineer_id": 3, "name": "David Lord", "color_slot": 1, "commits": [4, 7], "lines": [120, 310]}],
  "other": {"commits": [1, 2], "lines": [10, 44]}}
 ```
 `other` is `null` when there are 8 or fewer contributors. Top contributors are ranked by commits
 in range.
 
 `GET /api/repos/{id}/engineers/{engineer_id}/series`: same shape with exactly one series and `other: null`.
+`color_slot` is the palette slot (1-8). It is `null` on a contributor's own series when the dashboard
+folds them into Other, and the chart then uses the neutral grey.
 
 `GET /api/repos/{id}/leaderboard?sort=commits|lines|active_days&limit=50`
 ```json

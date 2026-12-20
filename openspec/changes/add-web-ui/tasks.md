@@ -12,14 +12,14 @@
 
 ## 3. JSON API (needs `add-activity-queries`; can start against stubbed query functions)
 
-- [ ] 3.1 `/overview`, `/series` (top 8 + Other, dense aligned periods), and the per-contributor series, with shape tests for every field in the contract.
-- [ ] 3.2 `/leaderboard` and `/recent`, plus the 404 JSON error body.
+- [x] 3.1 `/overview`, `/series` (top 8 + Other, dense aligned periods), and the per-contributor series, with shape tests for every field in the contract.
+- [x] 3.2 `/leaderboard` and `/recent`, plus the 404 JSON error body.
 
 ## 4. Pages (needs 1.x; can run in parallel with 3.x using the contract)
 
-- [ ] 4.1 Index page (a basic list exists from 1.2; counts, dates, links and form remain) and Add repository form (`POST /repos`): validation errors, duplicates, redirect, background sync start.
-- [ ] 4.2 Repository dashboard: tiles, filter controls, chart drawn from the JSON endpoint, contributor table with caption and `sort`, recent feed, sync/progress/error/not-synced states, 404.
-- [ ] 4.3 Contributor page with weekly chart and commit list; 404 for unknown or empty contributors.
+- [x] 4.1 Index page and Add repository form (`POST /repos`): validation errors, duplicates, redirect, background sync start.
+- [x] 4.2 Repository dashboard: tiles, filter controls, chart drawn from the JSON endpoint, contributor table with caption and `sort`, recent feed, sync/progress/error/not-synced states, 404.
+- [x] 4.3 Contributor page with weekly chart and commit list; 404 for unknown or empty contributors.
 
 ## 5. Wrap-up
 

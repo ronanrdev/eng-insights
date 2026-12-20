@@ -1,20 +1,31 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Repositories</h1>
-{% if repos %}
+<form class="card add" method="post" action="/repos">
+  <label for="url">Add a public GitHub repository</label>
+  <div class="field">
+    <input id="url" name="url" required placeholder="https://github.com/owner/repo"
+           {% if error %}aria-invalid="true" aria-describedby="url-error"{% endif %}>
+    <button>Add</button>
+  </div>
+  {% if error %}<p id="url-error" class="error">{{ error }}</p>{% endif %}
+</form>
+{% if rows %}
 <ul class="repos">
-  {% for repo in repos %}
+  {% for row in rows %}
   <li class="card">
-    <strong>{{ repo["name"] }}</strong>
+    <a href="/repos/{{ row.repo["id"] }}"><strong>{{ row.repo["name"] }}</strong></a>
     <span class="muted">
-      {%- if repo["last_synced_at"] %}Last synced {{ repo["last_synced_at"][:16]|replace("T", " ") }} UTC
+      {%- if row.repo["last_synced_at"] %}
+      {%- if row.totals.commits %}{{ row.totals.commits|num }} commits by {{ row.totals.contributors|num }} people,
+      {{ row.totals.first_commit|day }} to {{ row.totals.last_commit|day }} ·{% endif %}
+      synced {{ row.repo["last_synced_at"]|day }}
       {%- else %}not synced yet{% endif -%}
     </span>
   </li>
   {% endfor %}
 </ul>
 {% else %}
-<p>No repositories yet. Add one from the command line:</p>
-<pre>eng-insights add-repo https://github.com/owner/repo.git</pre>
+<p>No repositories yet. Paste a GitHub address above and its history will be downloaded and analysed here.</p>
 {% endif %}
 {% endblock %}

@@ -2,8 +2,9 @@
 
 Internal tool that surfaces git activity per engineer and team as **conversation
 starters, not a leaderboard**. Ingestion (`add-repo`,
-`sync`) is done; identity mapping, activity queries and the web UI are specced in
-`openspec/changes/`, with the web UI's groundwork in place.
+`sync`) is done; the activity queries and web UI work on demo data.
+Real repositories need identity mapping (`openspec/changes/add-identity-mapping`) before
+their commits can be counted.
 
 ## Layout
 
