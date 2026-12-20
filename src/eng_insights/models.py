@@ -23,6 +23,8 @@ class FileChange:
     is_generated: bool = False
     is_rename: bool = False
     old_path: str | None = None
+    # Lines changed at each separate place in the file. None means not measured.
+    edits: tuple[int, ...] | None = None
 
 
 @dataclass(frozen=True)

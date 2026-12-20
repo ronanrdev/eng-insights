@@ -30,6 +30,7 @@
   {% if sync.state == "done" %}<p>This repository has no commits yet.</p>
   {% elif sync.state == "idle" %}<p>This repository is not synced yet. Sync it to see its activity.</p>{% endif %}
 {% else %}
+{{ ui.tabs(repo, link, "overview") }}
 {% call ui.filters(view, link) %}
 <a class="toggle" href="{{ link(bots=0 if view.bots else 1) }}">{{ "Hide bots" if view.bots else "Include bots" }}</a>
 {% endcall %}

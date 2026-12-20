@@ -114,7 +114,12 @@ eng-insights demo-db demo.db      # made-up data
 eng-insights serve --db demo.db   # http://127.0.0.1:8000
 ```
 
+**Activity** shows every repository together: a row per person, a column per day and a circle per
+commit, sized by impact. Each repository also has an overview and its own **Activity by day** page. Impact adds log2(1 + lines) for every separate edit, plus 2
+for every file after the first (`reports/impact.py`). Databases from before this was added fill in the
+missing measurements on their next sync.
+
 ## Not built yet
 
-Teams, a page for correcting engineers, co-author trailers, complexity scoring, PR and review
+Teams, a page for correcting engineers, co-author trailers, PR and review
 data, non-default branches, and authentication (the web UI is for localhost only).

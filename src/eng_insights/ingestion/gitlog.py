@@ -1,16 +1,25 @@
 from __future__ import annotations
 
+import logging
 import re
+from collections.abc import Iterable
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from eng_insights.git import run_git
+from eng_insights.git import run_git, stream_git
 from eng_insights.ingestion.classify import is_generated_path
 from eng_insights.models import CommitRecord, FileChange
+
+log = logging.getLogger("eng_insights.gitlog")
 
 LOG_FORMAT = "%x1e%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%B%x1f"
 # A record separator only counts when a sha follows: messages may contain control characters.
 _RECORD_START = re.compile(r"\x1e(?=[0-9a-z]{40,64}\x1f)")
+
+_HUNK = re.compile(rb"@@ -(\d+)(?:,(\d+))? \+\d+(?:,(\d+))? @@")
+# A normal git diff shows changes with at most this many unchanged lines between them together.
+_MAX_GAP = 6
 
 
 def _normalise(path: str) -> str:
@@ -102,4 +111,63 @@ def read_commits(repo_path: Path, rev_range: str | None = None) -> list[CommitRe
         ],
         cwd=repo_path,
     )
-    return parse_git_log(output)
+    commits = parse_git_log(output)
+    edits = read_edits(repo_path, rev_range)
+    return [_with_edits(commit, edits.get(commit.sha, [])) for commit in commits]
+
+
+def parse_edits(lines: Iterable[bytes]) -> dict[str, list[tuple[int, ...]]]:
+    """For each commit, the lines changed at each separate place in each file, in diff order.
+
+    Expects patches without context (`-U0`), where every line of file content starts with
+    `+`, `-` or a backslash and so cannot be mistaken for a header. A replaced line counts once.
+    """
+    commits: dict[str, list[list[list[int]]]] = {}
+    files: list[list[list[int]]] = []
+    header = None
+    end: int | None = None  # the old-file line after the previous hunk
+    for line in lines:
+        if line.startswith(b"\x1e"):
+            files = commits[line[1:].strip().decode()] = []
+            header = None
+        elif line.startswith(b"diff --git "):
+            # Turning a file into a symlink gives two patches with the same header, but is one file.
+            if line != header:
+                files.append([])
+            header, end = line, None
+        elif match := _HUNK.match(line):
+            start, deleted, added = (1 if g is None else int(g) for g in match.groups())
+            start += deleted == 0  # a pure insertion names the line before it
+            if end is not None and start - end <= _MAX_GAP:
+                files[-1][-1][0] += added
+                files[-1][-1][1] += deleted
+            else:
+                files[-1].append([added, deleted])
+            end = start + deleted
+    return {
+        sha: [tuple(max(added, deleted) for added, deleted in edits) for edits in changed]
+        for sha, changed in commits.items()
+    }
+
+
+def read_edits(repo_path: Path, rev_range: str | None = None) -> dict[str, list[tuple[int, ...]]]:
+    # The options undo anything in the user's git settings that would change the patch format.
+    return parse_edits(
+        stream_git(
+            [
+                "-c", "log.showSignature=false", "log", "-M", "-p", "-U0", "--inter-hunk-context=0",
+                "--no-color", "--no-ext-diff", "--no-textconv", "--submodule=short",
+                "--format=%x1e%H", rev_range or "HEAD",
+            ],
+            cwd=repo_path,
+        )
+    )  # fmt: skip
+
+
+def _with_edits(commit: CommitRecord, edits: list[tuple[int, ...]]) -> CommitRecord:
+    """Both git commands list a commit's files in the same order."""
+    if len(edits) != len(commit.files):
+        log.warning("%s: cannot tell its edits apart; counting one per file", commit.sha)
+        edits = [(max(f.added or 0, f.deleted or 0),) for f in commit.files]
+    files = tuple(replace(f, edits=e) for f, e in zip(commit.files, edits, strict=True))
+    return replace(commit, files=files)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import random
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
@@ -29,17 +30,32 @@ def _email(name: str) -> str:
     return name.lower().replace(" ", ".") + "@example.com"
 
 
+def _edits(path: str, lines: int) -> tuple[int, ...]:
+    """Split a change into separate edits. Has its own generator to leave `rng` undisturbed."""
+    rng = random.Random(f"{path}-{lines}")
+    edits = []
+    while lines > 0:
+        edits.append(rng.randint(1, lines))
+        lines -= edits[-1]
+    return tuple(edits)
+
+
+def _measured(files: list[FileChange]) -> tuple[FileChange, ...]:
+    return tuple(replace(f, edits=_edits(f.path, max(f.added, f.deleted))) for f in files)
+
+
 def _files(rng: random.Random, bot: bool) -> tuple[FileChange, ...]:
     if bot:
-        return (FileChange("package-lock.json", rng.randint(5, 300), 5, is_generated=True),
-                FileChange("package.json", 1, 1))  # fmt: skip
+        return _measured([
+            FileChange("package-lock.json", rng.randint(5, 300), 5, is_generated=True),
+            FileChange("package.json", 1, 1)])  # fmt: skip
     files = [
         FileChange(f"src/module_{n}.py", int(rng.lognormvariate(2.5, 1)), rng.randint(0, 25))
         for n in rng.sample(range(30), rng.randint(1, 5))
     ]
     if rng.random() < 0.1:
         files.append(FileChange("uv.lock", rng.randint(100, 900), 80, is_generated=True))
-    return tuple(files)
+    return _measured(files)
 
 
 def make_demo_db(path: str | Path) -> None:

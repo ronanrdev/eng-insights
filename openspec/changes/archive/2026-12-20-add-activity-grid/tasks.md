@@ -1,0 +1,4 @@
+- [x] 1.1 Measure separate edits during sync, and fill in older databases.
+- [x] 1.2 Commit impact query.
+- [x] 1.3 Activity grid page.
+- [x] 1.4 Tests for every scenario, README, full `pytest` and `ruff check src`.
