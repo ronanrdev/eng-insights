@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Repositories</h1>
+{% if repos %}
+<ul class="repos">
+  {% for repo in repos %}
+  <li class="card">
+    <strong>{{ repo["name"] }}</strong>
+    <span class="muted">
+      {%- if repo["last_synced_at"] %}Last synced {{ repo["last_synced_at"][:16]|replace("T", " ") }} UTC
+      {%- else %}not synced yet{% endif -%}
+    </span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>No repositories yet. Add one from the command line:</p>
+<pre>eng-insights add-repo https://github.com/owner/repo.git</pre>
+{% endif %}
+{% endblock %}

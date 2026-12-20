@@ -39,8 +39,11 @@ so the web and CLI always agree.
 8. **No authentication, localhost only.** This UI shows data about individuals. Default bind is
    127.0.0.1 and any other host prints a warning. Adding auth is a later change.
 9. **Colours.** Contributor colours come from a fixed 8-colour categorical palette chosen to be
-   distinguishable in light and dark themes, assigned by `engineer_id % 8` so the same person
-   keeps the same colour on every page. "Other" is always neutral grey. Use CSS custom properties
+   distinguishable in light and dark themes. Within a repository, contributors are ranked by
+   all-time counted commits (bots included, ties by engineer id) and take the palette slots in
+   that order, so filters never change anyone's colour. Where two people in one chart would
+   share a slot (rank beyond 8), the lower-ranked one takes the lowest slot free in that chart.
+   The same person may have different colours in different repositories. "Other" is always neutral grey. Use CSS custom properties
    and `prefers-color-scheme`.
 10. **Presentation guardrails** (see openspec/config.yaml): no composite score, every leaderboard
     row shows its components, and the caption states what is excluded.

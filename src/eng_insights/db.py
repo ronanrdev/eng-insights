@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from eng_insights.models import CommitRecord
@@ -44,12 +44,21 @@ CREATE INDEX IF NOT EXISTS idx_commit_files_commit ON commit_files (commit_id);
 """
 
 
-def connect(db_path: str | Path) -> sqlite3.Connection:
+def connect(
+    db_path: str | Path, wal: bool = False, check_same_thread: bool = True
+) -> sqlite3.Connection:
+    """Open a database. `wal` lets readers work while another connection writes.
+
+    Pass `check_same_thread=False` only when one caller at a time uses the connection but may
+    move between threads, as a web request does.
+    """
     if str(db_path) != ":memory:":
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(db_path), check_same_thread=check_same_thread)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    if wal:
+        conn.execute("PRAGMA journal_mode = WAL")
     return conn
 
 
@@ -140,7 +149,7 @@ def delete_repo_commits(conn: sqlite3.Connection, repo_id: int) -> None:
 def mark_synced(
     conn: sqlite3.Connection, repo_id: int, sha: str | None, at: str | None = None
 ) -> None:
-    when = at or datetime.now(timezone.utc).isoformat()
+    when = at or datetime.now(UTC).isoformat()
     conn.execute(
         "UPDATE repos SET last_synced_sha = ?, last_synced_at = ? WHERE id = ?",
         (sha, when, repo_id),

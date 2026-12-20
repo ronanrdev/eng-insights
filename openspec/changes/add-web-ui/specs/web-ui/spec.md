@@ -150,8 +150,8 @@ accepting the same `range` and `bots` parameters. Charts MUST be drawn from thes
 - **THEN** the response is 404 with a JSON error body
 
 ### Requirement: Readable and accessible charts
-Each chart SHALL have a title, labelled axes, a legend, a consistent colour per contributor across
-every chart on the site, and a text alternative (the table beneath it). Charts MUST work without
+Each chart SHALL have a title, labelled axes, a legend, a consistent colour per contributor within
+a repository, no two contributors sharing a colour in one chart, and a text alternative (the table beneath it). Charts MUST work without
 network access, so the chart library is served from the application's own static files, and the
 pages respect the browser's light or dark colour scheme.
 

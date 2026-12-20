@@ -1,0 +1,51 @@
+/* Contributor colours: a colour-blind-checked set whose order matters. Keep it as is. */
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --text: #191919;
+  --muted: #666666;
+  --grid: #e7e7e7;
+  --link: #1b64be;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  --series-other: #9a9a9a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b;
+    --surface: #191919;
+    --text: #efefef;
+    --muted: #9c9c9c;
+    --grid: #303030;
+    --link: #6aabf1;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+    --series-other: #6b6b6b;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+a { color: var(--link); }
+header.site { padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--grid); }
+header.site a { color: var(--text); font-weight: 600; text-decoration: none; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+h1 { margin: 0 0 16px; font-size: 24px; }
+.muted { color: var(--muted); }
+.card { padding: 16px; background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; }
+.repos { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.repos .card { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+pre { padding: 12px; overflow-x: auto; background: var(--surface); border: 1px solid var(--grid); }

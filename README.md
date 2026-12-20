@@ -1,18 +1,19 @@
 # eng-insights
 
 Internal tool that surfaces git activity per engineer and team as **conversation
-starters, not a leaderboard**. This repo currently contains the first OpenSpec
-change, `add-repo-ingestion`: specs, interface stubs, and failing tests. A local
-model fills in the stubs one task at a time.
+starters, not a leaderboard**. Ingestion (`add-repo`,
+`sync`) is done; identity mapping, activity queries and the web UI are specced in
+`openspec/changes/`, with the web UI's groundwork in place.
 
 ## Layout
 
 ```
 openspec/
   config.yaml                         project context for OpenSpec
-  changes/add-repo-ingestion/         proposal, spec scenarios, design, tasks
-src/eng_insights/                     stubs (raise NotImplementedError) + models.py
-tests/                                114 tests encoding the spec scenarios
+  specs/                              specs of finished changes
+  changes/                            proposal, spec scenarios, design, tasks per change
+src/eng_insights/                     the package; web/ is the local web UI
+tests/                                tests encoding the spec scenarios
 CONVENTIONS.md                        rules the local model must follow
 scripts/aider-task.sh                 runs one task through Aider + Ollama
 .aider.model.settings.yml             sets the Ollama context window for Aider
@@ -104,6 +105,14 @@ sqlite3 eng_insights.db "select author_email, count(*) from commits group by 1 o
 ```
 
 Run these from the repo root with `PYTHONPATH=src` (or `pip install -e .`).
+
+## Web UI (in progress)
+
+```bash
+pip install -e '.[dev,web]'
+eng-insights demo-db demo.db      # made-up data
+eng-insights serve --db demo.db   # http://127.0.0.1:8000
+```
 
 ## Not in this change
 
