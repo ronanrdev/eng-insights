@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Manage teams · eng-insights{% endblock %}
+{% block content %}
+<h1>Manage teams</h1>
+<form class="card add" method="post" action="/admin/teams">
+  <label for="name">New team</label>
+  <div class="field">
+    <input id="name" name="name" value="{{ name }}" required maxlength="80" placeholder="Team name" autocomplete="off"
+           {% if error %}aria-invalid="true" aria-describedby="name-error"{% endif %}>
+    <button>Create</button>
+  </div>
+  {% if error %}<p id="name-error" class="error">{{ error }}</p>{% endif %}
+</form>
+{% if teams %}
+<ul class="repos">
+  {% for team in teams %}
+  <li class="card">
+    <span><strong>{{ team["name"] }}</strong> <span class="muted">{{ team["members"] }} {{ "person" if team["members"] == 1 else "people" }}</span></span>
+    <span><a href="/admin/teams/{{ team["id"] }}">Edit</a> · <a href="/teams/{{ team["id"] }}">View</a></span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>No teams yet. Create one above, then choose who is in it.</p>
+{% endif %}
+{% endblock %}

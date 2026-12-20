@@ -206,18 +206,34 @@ def _summary(commit: sqlite3.Row) -> RecentCommit:
 
 
 def commit_impacts(conn: sqlite3.Connection, flt: ActivityFilter) -> list[CommitImpact]:
-    """Every counted commit with its impact, oldest first."""
+    """Every counted commit with its impact, oldest first.
+
+    A commit found in several repositories, such as a fork and its source, is returned once.
+    """
+    engineer_of = dict(conn.execute("SELECT email, engineer_id FROM engineer_emails").fetchall())
     where, params = _where(flt)
     files: dict[int, list[list[int]]] = defaultdict(list)
     estimated = set()
-    for commit_id, added, deleted, edits in conn.execute(
-        f"SELECT c.id, f.added, f.deleted, f.edits {_FROM} {_COUNTED_FILES} {where}", params
+    reworked: dict[int, int | None] = defaultdict(int)
+    for commit_id, engineer_id, added, deleted, edits, recent in conn.execute(
+        f"SELECT c.id, e.id, f.added, f.deleted, f.edits, f.recent {_FROM} {_COUNTED_FILES} {where}", params
     ):
         if edits is None:
             estimated.add(commit_id)
+        if recent is None or reworked[commit_id] is None:
+            reworked[commit_id] = None
+        else:
+            reworked[commit_id] += sum(
+                lines
+                for email, lines in json.loads(recent).items()
+                if engineer_of.get(email) == engineer_id
+            )
         files[commit_id].append(
             [max(added or 0, deleted or 0)] if edits is None else json.loads(edits)
         )
+    unique: dict[str, sqlite3.Row] = {}
+    for commit in counted_commits(conn, flt):
+        unique.setdefault(commit["sha"], commit)
     return [
         CommitImpact(
             commit=_summary(c),
@@ -226,8 +242,9 @@ def commit_impacts(conn: sqlite3.Connection, flt: ActivityFilter) -> list[Commit
             edits=sum(1 for edits in files[c["commit_id"]] for lines in edits if lines),
             lines=sum(map(sum, files[c["commit_id"]])),
             estimated=c["commit_id"] in estimated,
+            reworked=reworked[c["commit_id"]],
         )
-        for c in counted_commits(conn, flt)
+        for c in unique.values()
     ]
 
 

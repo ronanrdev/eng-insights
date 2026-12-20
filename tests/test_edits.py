@@ -4,7 +4,7 @@ import pytest
 
 from eng_insights import db
 from eng_insights.git import GitError
-from eng_insights.ingestion.gitlog import parse_edits, read_commits, read_edits
+from eng_insights.ingestion.gitlog import edits_of, parse_hunks, read_commits, read_hunks
 from eng_insights.ingestion.sync import sync_repo
 
 LINES = [f"line {n}\n" for n in range(40)]
@@ -81,16 +81,18 @@ def test_user_git_settings_do_not_change_the_result(make_repo, monkeypatch):
     assert edits(r) == {"a.txt": (1, 1)}
 
 
-def test_parse_edits_counts_a_replaced_line_once():
+def test_edits_count_a_replaced_line_once():
     lines = [b"\x1eabc\n", b"diff --git a/a b/a\n", b"@@ -5,2 +5,3 @@ def f():\n", b"-x\n"]
-    assert parse_edits(lines) == {"abc": [(3,)]}
+    hunks = parse_hunks(lines)
+    assert hunks == {"abc": [[(5, 2, 3)]]}
+    assert edits_of(hunks["abc"][0]) == (3,)
 
 
-def test_read_edits_reports_git_failures(make_repo):
+def test_read_hunks_reports_git_failures(make_repo):
     r = make_repo()
     r.commit({"a.txt": "a\n"})
     with pytest.raises(GitError, match="nonsense"):
-        read_edits(r.path, "nonsense")
+        read_hunks(r.path, "nonsense")
 
 
 def test_sync_measures_commits_stored_by_an_older_version(make_repo, db_conn, tmp_path):

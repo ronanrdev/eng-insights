@@ -112,20 +112,22 @@ def read_commits(repo_path: Path, rev_range: str | None = None) -> list[CommitRe
         cwd=repo_path,
     )
     commits = parse_git_log(output)
-    edits = read_edits(repo_path, rev_range)
-    return [_with_edits(commit, edits.get(commit.sha, [])) for commit in commits]
+    hunks = read_hunks(repo_path, rev_range)
+    return [_with_edits(commit, hunks.get(commit.sha, [])) for commit in commits]
 
 
-def parse_edits(lines: Iterable[bytes]) -> dict[str, list[tuple[int, ...]]]:
-    """For each commit, the lines changed at each separate place in each file, in diff order.
+Hunk = tuple[int, int, int]  # old-file start line, lines deleted, lines added
+
+
+def parse_hunks(lines: Iterable[bytes]) -> dict[str, list[list[Hunk]]]:
+    """For each commit, the hunks of each file, in diff order.
 
     Expects patches without context (`-U0`), where every line of file content starts with
-    `+`, `-` or a backslash and so cannot be mistaken for a header. A replaced line counts once.
+    `+`, `-` or a backslash and so cannot be mistaken for a header.
     """
-    commits: dict[str, list[list[list[int]]]] = {}
-    files: list[list[list[int]]] = []
+    commits: dict[str, list[list[Hunk]]] = {}
+    files: list[list[Hunk]] = []
     header = None
-    end: int | None = None  # the old-file line after the previous hunk
     for line in lines:
         if line.startswith(b"\x1e"):
             files = commits[line[1:].strip().decode()] = []
@@ -134,25 +136,31 @@ def parse_edits(lines: Iterable[bytes]) -> dict[str, list[tuple[int, ...]]]:
             # Turning a file into a symlink gives two patches with the same header, but is one file.
             if line != header:
                 files.append([])
-            header, end = line, None
+            header = line
         elif match := _HUNK.match(line):
             start, deleted, added = (1 if g is None else int(g) for g in match.groups())
-            start += deleted == 0  # a pure insertion names the line before it
-            if end is not None and start - end <= _MAX_GAP:
-                files[-1][-1][0] += added
-                files[-1][-1][1] += deleted
-            else:
-                files[-1].append([added, deleted])
-            end = start + deleted
-    return {
-        sha: [tuple(max(added, deleted) for added, deleted in edits) for edits in changed]
-        for sha, changed in commits.items()
-    }
+            files[-1].append((start, deleted, added))
+    return commits
 
 
-def read_edits(repo_path: Path, rev_range: str | None = None) -> dict[str, list[tuple[int, ...]]]:
+def edits_of(hunks: list[Hunk]) -> tuple[int, ...]:
+    """Lines changed at each separate place in one file. A replaced line counts once."""
+    edits: list[list[int]] = []
+    end: int | None = None  # the old-file line after the previous hunk
+    for start, deleted, added in hunks:
+        begin = start + (deleted == 0)  # a pure insertion names the line before it
+        if end is not None and 0 <= begin - end <= _MAX_GAP:
+            edits[-1][0] += added
+            edits[-1][1] += deleted
+        else:
+            edits.append([added, deleted])
+        end = begin + deleted
+    return tuple(max(added, deleted) for added, deleted in edits)
+
+
+def read_hunks(repo_path: Path, rev_range: str | None = None) -> dict[str, list[list[Hunk]]]:
     # The options undo anything in the user's git settings that would change the patch format.
-    return parse_edits(
+    return parse_hunks(
         stream_git(
             [
                 "-c", "log.showSignature=false", "log", "-M", "-p", "-U0", "--inter-hunk-context=0",
@@ -164,10 +172,14 @@ def read_edits(repo_path: Path, rev_range: str | None = None) -> dict[str, list[
     )  # fmt: skip
 
 
-def _with_edits(commit: CommitRecord, edits: list[tuple[int, ...]]) -> CommitRecord:
+def _with_edits(commit: CommitRecord, hunks: list[list[Hunk]]) -> CommitRecord:
     """Both git commands list a commit's files in the same order."""
-    if len(edits) != len(commit.files):
+    if len(hunks) != len(commit.files):
         log.warning("%s: cannot tell its edits apart; counting one per file", commit.sha)
-        edits = [(max(f.added or 0, f.deleted or 0),) for f in commit.files]
-    files = tuple(replace(f, edits=e) for f, e in zip(commit.files, edits, strict=True))
-    return replace(commit, files=files)
+        files = [replace(f, edits=(max(f.added or 0, f.deleted or 0),)) for f in commit.files]
+    else:
+        files = [
+            replace(f, edits=edits_of(h), removed=tuple((start, n) for start, n, _ in h if n))
+            for f, h in zip(commit.files, hunks, strict=True)
+        ]
+    return replace(commit, files=tuple(files))

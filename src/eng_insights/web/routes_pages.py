@@ -31,7 +31,7 @@ def same_origin(request: Request) -> None:
         raise HTTPException(403, "this form was submitted from another site")
 
 
-def _render(request: Request, template: str, context: dict, status: int = 200) -> HTMLResponse:
+def render(request: Request, template: str, context: dict, status: int = 200) -> HTMLResponse:
     return request.app.state.templates.TemplateResponse(
         request, template, context, status_code=status
     )
@@ -39,10 +39,10 @@ def _render(request: Request, template: str, context: dict, status: int = 200) -
 
 def _index(request: Request, conn: sqlite3.Connection, error: str | None = None) -> HTMLResponse:
     context = {"rows": data.index_rows(conn), "error": error}
-    return _render(request, "index.html", context, 400 if error else 200)
+    return render(request, "index.html", context, 400 if error else 200)
 
 
-def _linker(request: Request, current: dict[str, object]) -> Callable[..., str]:
+def linker(request: Request, current: dict[str, object]) -> Callable[..., str]:
     """`link(path, **changes)` builds a URL that keeps the current filters."""
 
     def link(path: str = request.url.path, **changes: object) -> str:
@@ -54,7 +54,7 @@ def _linker(request: Request, current: dict[str, object]) -> Callable[..., str]:
 def _view_context(request: Request, view: data.View, **filters: object) -> dict:
     """What every filtered page needs, including `link` for URLs that keep the filters."""
     current = {"range": view.range, "bots": int(view.bots), "sort": view.sort} | filters
-    link = _linker(request, current)
+    link = linker(request, current)
     return {"view": view, "repo": view.repo, "link": link, "feed_limit": FEED_LIMIT}
 
 
@@ -95,7 +95,7 @@ def dashboard(request: Request, conn: Conn, view: RepoView) -> HTMLResponse:
         "slots": data.color_slots(conn, view),
         "recent": data.recent(conn, view),
     }
-    return _render(request, "dashboard.html", context)
+    return render(request, "dashboard.html", context)
 
 
 @router.get("/repos/{repo_id:int}/engineers/{engineer_id:int}", response_class=HTMLResponse)
@@ -110,14 +110,14 @@ def contributor(
         "row": rows[0] if rows else None,
         "recent": data.recent(conn, own, days=None),
     }
-    return _render(request, "contributor.html", context)
+    return render(request, "contributor.html", context)
 
 
 def _grid_page(
     request: Request, grid: activity.Grid | None, repos: list[sqlite3.Row], context: dict
 ) -> HTMLResponse:
     """`repos` are the repositories that the grid may contain."""
-    return _render(request, "activity.html", {
+    return render(request, "activity.html", {
         "grid": grid,
         "repos": {repo["id"]: repo for repo in repos},
         "spans": activity.SPANS,
@@ -161,6 +161,6 @@ def all_activity(
         "repo": None,
         "selected": selected,
         "bots": flt.include_bots,
-        "link": _linker(request, current),
+        "link": linker(request, current),
     }
     return _grid_page(request, grid, repos, context)

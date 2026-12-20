@@ -12,7 +12,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
 from eng_insights import db
-from eng_insights.web import routes_api, routes_pages
+from eng_insights.web import routes_api, routes_pages, routes_teams
 from eng_insights.web.data import NotFound
 from eng_insights.web.sync import SyncRegistry
 
@@ -51,12 +51,14 @@ def create_app(db_path: str | Path, cache_dir: str | Path) -> FastAPI:
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.filters["day"] = _format_date
     templates.env.filters["num"] = lambda value: f"{value:,}".removesuffix(".0")
+    templates.env.filters["dec"] = lambda value: "–" if value is None else f"{value:,.1f}"
     app.state.templates = templates
     app.add_exception_handler(NotFound, _error_response)
     app.add_exception_handler(HTTPException, _error_response)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     app.include_router(routes_pages.router)
     app.include_router(routes_api.router)
+    app.include_router(routes_teams.router)
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
