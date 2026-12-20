@@ -97,7 +97,7 @@ openspec archive add-repo-ingestion
 ## Using it
 
 ```bash
-export GITHUB_TOKEN=...          # only needed for private repos
+export GITHUB_TOKEN=...          # only needed for private repos; only sent to github.com
 python3 -m eng_insights add-repo https://github.com/your-org/your-repo.git
 python3 -m eng_insights sync
 python3 -m eng_insights report leaderboard --since 2026-01-01   # also: weekly, recent

@@ -15,6 +15,9 @@ from pathlib import Path
 
 log = logging.getLogger("eng_insights.git")
 
+# Git itself sends this header only to matching URLs, so no other host sees the token.
+TOKEN_HEADER_KEY = "http.https://github.com/.extraHeader"
+
 
 class GitError(RuntimeError):
     """A git command failed. `str(error)` is already redacted."""
@@ -47,7 +50,7 @@ def git_env(token: str | None, base_env: Mapping[str, str] | None = None) -> dic
     - Always set GIT_TERMINAL_PROMPT to "0".
     - If `token` is truthy, also set:
         GIT_CONFIG_COUNT   = "1"
-        GIT_CONFIG_KEY_0   = "http.extraHeader"
+        GIT_CONFIG_KEY_0   = TOKEN_HEADER_KEY
         GIT_CONFIG_VALUE_0 = "Authorization: Basic " + base64(f"x-access-token:{token}")
       (base64 of the UTF-8 bytes, decoded to str).
     - If `token` is falsy, do not add any GIT_CONFIG_* keys.
@@ -58,7 +61,7 @@ def git_env(token: str | None, base_env: Mapping[str, str] | None = None) -> dic
     if token:
         b64_token = base64.b64encode(f"x-access-token:{token}".encode()).decode()
         env["GIT_CONFIG_COUNT"] = "1"
-        env["GIT_CONFIG_KEY_0"] = "http.extraHeader"
+        env["GIT_CONFIG_KEY_0"] = TOKEN_HEADER_KEY
         env["GIT_CONFIG_VALUE_0"] = f"Authorization: Basic {b64_token}"
 
     return env

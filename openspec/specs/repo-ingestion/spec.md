@@ -102,7 +102,11 @@ re-ingest the full history so no stale or duplicate commits remain.
 The system SHALL read an optional access token from the `GITHUB_TOKEN`
 environment variable and pass it to git only through process environment. The
 token MUST NOT appear in clone URLs, `.git/config`, log output, or error
-messages.
+messages, and MUST be sent only to `https://github.com/`.
+
+#### Scenario: Other hosts never receive the token
+- **WHEN** `GITHUB_TOKEN` is set and a repository on another host is synced
+- **THEN** the requests to that host carry no authorization header
 
 #### Scenario: Token never persisted or logged
 - **WHEN** a sync runs with `GITHUB_TOKEN` set
