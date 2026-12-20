@@ -37,7 +37,9 @@ def sync_repo(conn: sqlite3.Connection, repo_id: int, token: str | None = None) 
             full_resync = True
             last = None
 
-    commits = read_commits(clone_path, f"{last}..HEAD" if last else "HEAD")
+    # Commits stored before separate edits were measured: read the whole history once more.
+    backfill = last is not None and db.has_unmeasured_files(conn, repo_id)
+    commits = read_commits(clone_path, f"{last}..HEAD" if last and not backfill else "HEAD")
 
     inserted = 0
     with conn:
@@ -46,6 +48,8 @@ def sync_repo(conn: sqlite3.Connection, repo_id: int, token: str | None = None) 
         for commit in commits:
             if db.insert_commit(conn, repo_id, commit):
                 inserted += 1
+            elif backfill:
+                db.replace_files(conn, repo_id, commit)
         db.mark_synced(conn, repo_id, head)
 
     total = db.count_commits(conn, repo_id)

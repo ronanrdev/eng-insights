@@ -10,7 +10,8 @@ import base64
 import logging
 import os
 import subprocess
-from collections.abc import Mapping, Sequence
+import tempfile
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 log = logging.getLogger("eng_insights.git")
@@ -102,3 +103,23 @@ def run_git(args: Sequence[str], cwd: Path | None = None, token: str | None = No
         )
 
     return result.stdout
+
+
+def stream_git(args: Sequence[str], cwd: Path) -> Iterator[bytes]:
+    """Yield stdout line by line, for local commands whose output may not fit in memory."""
+    command = ["git", *args]
+    log.debug("Running command: %s", " ".join(command))
+    with (
+        tempfile.TemporaryFile() as stderr,
+        subprocess.Popen(
+            command, cwd=cwd, env=git_env(None), stdout=subprocess.PIPE, stderr=stderr
+        ) as process,
+    ):
+        yield from process.stdout
+        if process.wait() != 0:
+            stderr.seek(0)
+            message = stderr.read().decode("utf-8", "replace").strip()
+            raise GitError(
+                f"git {' '.join(args)} failed ({process.returncode}): {message}",
+                process.returncode,
+            )

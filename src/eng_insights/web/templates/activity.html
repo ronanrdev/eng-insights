@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% macro bubble(size) %}<span class="bubble" style="width: {{ size }}px; height: {{ size }}px"></span>{% endmacro %}
+{% macro count(n, noun) %}{{ n|num }} {{ noun }}{{ "" if n == 1 else "s" }}{% endmacro %}
+{% block title %}Activity by day · {{ repo["name"] if repo else "all repositories" }}{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block head %}<script src="/static/activity.js" defer></script>{% endblock %}
+{% block content %}
+<h1>{{ repo["name"] if repo else "Activity across repositories" }}</h1>
+{% if repo %}{{ ui.tabs(repo, link, "activity") }}
+{% elif repos|length > 1 %}
+<nav class="filters" aria-label="Repositories">
+  <span class="group">
+    <a href="{{ link(repo=[]) }}" {% if not selected %}aria-current="true"{% endif %}>All repositories</a>
+    {% for id, r in repos.items() %}
+    {% set on = id in selected %}
+    <a href="{{ link(repo=selected|reject("equalto", id)|list if on else selected + [id]) }}" {% if on %}aria-current="true"{% endif %}>{{ r["name"] }}</a>
+    {% endfor %}
+  </span>
+</nav>
+{% endif %}
+{% if not grid %}
+<p class="card">There are no commits to show yet. {% if repo %}<a href="{{ link("/repos/%d" % repo["id"]) }}">Sync the repository</a> first.{% else %}<a href="/">Add or sync a repository</a>, or choose other filters.{% endif %}</p>
+{% else %}
+<nav class="filters" aria-label="Filters">
+  <span class="group">
+    {% for span in spans %}<a href="{{ link(days=span) }}" {% if grid.span == span %}aria-current="true"{% endif %}>{{ span }} days</a>
+    {% endfor %}
+  </span>
+  <span class="group">
+    {% if grid.earlier %}<a href="{{ link(end=grid.earlier) }}">← Earlier</a>{% endif %}
+    {% if grid.later %}<a href="{{ link(end=grid.later) }}">Later →</a>{% endif %}
+  </span>
+  <a class="toggle" href="{{ link(bots=0 if bots else 1) }}">{{ "Hide bots" if bots else "Include bots" }}</a>
+  <span class="muted">{{ grid.days[0]|day }} to {{ grid.days[-1]|day }} (UTC)</span>
+</nav>
+{% if grid.estimated %}
+<div class="card notice">
+  <span>Some commits were synced before separate edits were measured, so their circles may be too small.</span>
+  {% for id in grid.estimated|sort %}
+  <form method="post" action="/repos/{{ id }}/sync"><button>Sync {{ repos[id]["name"] }} again</button></form>
+  {% endfor %}
+</div>
+{% endif %}
+<section class="card">
+  <div class="heading">
+    <h2>Commits by person and day</h2>
+    <span class="key muted small" aria-hidden="true">Impact
+      {% for value in (5, 25, 50, 100) %}<span>{{ bubble(diameter(value)) }} {{ value }}{{ "+" if loop.last }}</span>{% endfor %}
+    </span>
+  </div>
+  <p class="muted small">Each circle is one commit. A bigger circle means a bigger or more scattered change. Point at one for details{% if not repo or commit_url(repo["url"], "") %}, or click it to open the commit on GitHub{% endif %}.</p>
+  {% if grid.rows %}
+  <div class="scroll grid" tabindex="0" role="region" aria-label="Commits by person and day">
+  <table>
+    <thead><tr>
+      <th scope="col">Contributor</th>
+      {% for day in grid.days %}
+      <th scope="col" class="{{ "weekend" if day.weekday() > 4 }}"><span>{{ day.strftime("%a") }}</span><br>{{ day.day }}{% if loop.first or day.day == 1 %} {{ day.strftime("%b") }}{% endif %}</th>
+      {% endfor %}
+    </tr></thead>
+    <tbody>
+    {% for row in grid.rows %}
+    <tr>
+      <th scope="row">{% if repo %}<a href="{{ link("/repos/%d/engineers/%d" % (repo["id"], row.engineer_id)) }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}<br><span class="muted small">{{ count(row.commits, "commit") }}{% if row.repos > 1 %} in {{ row.repos }} repositories{% endif %}</span></th>
+      {% for commits in row.days %}
+      <td class="{{ "weekend" if grid.days[loop.index0].weekday() > 4 }}">{% if commits %}<div class="commits{{ " many" if commits|length > 4 }}">
+        {% for c in commits %}
+        {% set url = commit_url(repos[c.repo_id]["url"], c.commit.sha) %}
+        {% set detail = "Impact %.1f: %s, %s, %s"|format(c.impact, count(c.commit.files_touched, "file"), count(c.edits, "separate edit"), count(c.lines, "line")) if c.lines else "No counted changes: a move, or only generated or binary files" %}
+        <a class="commit{{ " empty" if not c.lines }}" {% if url %}href="{{ url }}" target="_blank" rel="noreferrer"{% else %}tabindex="0" role="img"{% endif %}
+           aria-label="{{ c.commit.subject }}. {{ detail }}{% if not repo %}. {{ c.commit.repo_name }}{% endif %}" data-subject="{{ c.commit.subject }}" data-detail="{{ detail }}"
+           data-when="{% if not repo %}{{ c.commit.repo_name }} · {% endif %}{{ c.commit.authored_at|day }}, {{ c.commit.authored_at[11:16] }} UTC · {{ c.commit.sha[:8] }}">{{ bubble(diameter(c.impact)) }}</a>
+        {% endfor %}
+      </div>{% endif %}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p>Nobody committed in these {{ grid.span }} days.</p>
+  {% endif %}
+  <details>
+    <summary>How impact is worked out</summary>
+    <p>Impact estimates how big and how scattered a commit is, from its content:</p>
+    <ul>
+      <li><strong>Lines and edits:</strong> each separate edit adds log₂(1 + lines changed). One long block therefore counts for much less than the same lines spread over many places. A replaced line counts once.</li>
+      <li><strong>Files:</strong> every file after the first adds 2.</li>
+    </ul>
+    <p>For example, 100 new lines in one block score 6.7. Changing 40 lines in 8 places across 3 files scores 24.7.</p>
+    <p>Merge commits{{ "" if bots else " and bots" }} are not shown. Generated and binary files do not count.
+      Circles stop growing at 100. Impact cannot tell a careful refactor from an automatic reformat of many files, and it says nothing about quality, so use it to start conversations and not to measure performance.</p>
+  </details>
+</section>
+<div id="tip" role="presentation" hidden><strong></strong><span></span><span class="muted"></span></div>
+{% endif %}
+{% endblock %}

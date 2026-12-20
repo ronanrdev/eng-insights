@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 from datetime import UTC, datetime
@@ -38,7 +39,8 @@ CREATE TABLE IF NOT EXISTS commit_files (
     deleted INTEGER,
     is_binary INTEGER NOT NULL DEFAULT 0,
     is_rename INTEGER NOT NULL DEFAULT 0,
-    is_generated INTEGER NOT NULL DEFAULT 0
+    is_generated INTEGER NOT NULL DEFAULT 0,
+    edits TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_commit_files_commit ON commit_files (commit_id);
 CREATE TABLE IF NOT EXISTS engineers (
@@ -74,6 +76,9 @@ def connect(
 
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(commit_files)")}
+    if "edits" not in columns:  # created before edits were measured
+        conn.execute("ALTER TABLE commit_files ADD COLUMN edits TEXT")
 
 
 def repo_name_from_url(url: str) -> str:
@@ -123,13 +128,18 @@ def insert_commit(conn: sqlite3.Connection, repo_id: int, commit: CommitRecord) 
     )
     if cur.rowcount == 0:
         return False
+    _insert_files(conn, int(cur.lastrowid), commit)
+    return True
+
+
+def _insert_files(conn: sqlite3.Connection, commit_id: int, commit: CommitRecord) -> None:
     conn.executemany(
         "INSERT INTO commit_files "
-        "(commit_id, path, old_path, added, deleted, is_binary, is_rename, is_generated) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "(commit_id, path, old_path, added, deleted, is_binary, is_rename, is_generated, edits) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             (
-                cur.lastrowid,
+                commit_id,
                 f.path,
                 f.old_path,
                 f.added,
@@ -137,11 +147,30 @@ def insert_commit(conn: sqlite3.Connection, repo_id: int, commit: CommitRecord) 
                 int(f.is_binary),
                 int(f.is_rename),
                 int(f.is_generated),
+                None if f.edits is None else json.dumps(f.edits),
             )
             for f in commit.files
         ],
     )
-    return True
+
+
+def has_unmeasured_files(conn: sqlite3.Connection, repo_id: int) -> bool:
+    """Whether some files were stored before separate edits were measured."""
+    row = conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM commit_files f JOIN commits c ON c.id = f.commit_id "
+        "WHERE c.repo_id = ? AND f.edits IS NULL)",
+        (repo_id,),
+    ).fetchone()
+    return bool(row[0])
+
+
+def replace_files(conn: sqlite3.Connection, repo_id: int, commit: CommitRecord) -> None:
+    """Store a known commit's files again, with everything now measured about them."""
+    row = conn.execute(
+        "SELECT id FROM commits WHERE repo_id = ? AND sha = ?", (repo_id, commit.sha)
+    ).fetchone()
+    conn.execute("DELETE FROM commit_files WHERE commit_id = ?", (row["id"],))
+    _insert_files(conn, row["id"], commit)
 
 
 def count_commits(conn: sqlite3.Connection, repo_id: int) -> int:

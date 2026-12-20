@@ -41,7 +41,11 @@
 body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
 a { color: var(--link); }
 header.site { padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--grid); }
-header.site a { color: var(--text); font-weight: 600; text-decoration: none; }
+header.site { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+header.site a { color: var(--text); text-decoration: none; }
+header.site > a { font-weight: 600; }
+header.site nav a { margin-right: 12px; color: var(--muted); }
+header.site nav a:hover { color: var(--text); }
 main { max-width: 1100px; margin: 0 auto; padding: 24px; }
 h1 { margin: 0 0 16px; font-size: 24px; }
 .muted { color: var(--muted); }
@@ -86,3 +90,27 @@ td.text { overflow-wrap: anywhere; }
   main { padding: 16px; }
   .feed li { grid-template-columns: 1fr auto; }
 }
+
+main.wide { max-width: 1440px; }
+.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.key, .key span { display: inline-flex; align-items: center; gap: 6px; }
+.key { gap: 14px; }
+.bubble { flex: none; display: block; border-radius: 50%; background: var(--link); }
+.grid { max-height: 75vh; }
+.grid table { border-collapse: separate; border-spacing: 0; }
+.grid th, .grid td { padding: 4px 2px; text-align: center; vertical-align: middle; }
+.grid thead th { z-index: 1; min-width: 38px; line-height: 1.3; white-space: nowrap; }
+.grid thead th span { font-size: 12px; }
+.grid tr > :first-child { position: sticky; left: 0; z-index: 1; min-width: 140px; max-width: 220px; padding-right: 8px; background: var(--surface); text-align: left; white-space: normal; }
+.grid thead tr > :first-child { z-index: 2; }
+.grid .weekend { background: var(--page); }
+.commits { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; }
+.commits.many { min-width: 92px; }
+.commit { display: flex; align-items: center; justify-content: center; min-width: 16px; min-height: 16px; border-radius: 50%; }
+.commit:hover .bubble, .commit:focus-visible .bubble { outline: 2px solid var(--text); outline-offset: 1px; }
+.commit:focus-visible { outline: none; }
+.commit.empty .bubble { width: 8px !important; height: 8px !important; border: 2px solid var(--muted); background: none; }
+details { margin-top: 16px; font-size: 14px; }
+details p, details ul { max-width: 75ch; }
+#tip { position: fixed; z-index: 3; display: grid; gap: 2px; max-width: 360px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--muted); border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; pointer-events: none; }
+#tip[hidden] { display: none; }

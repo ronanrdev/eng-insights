@@ -63,6 +63,18 @@ class RecentCommit:
 
 
 @dataclass(frozen=True)
+class CommitImpact:
+    """How big and how scattered one commit is, with every number that went into it."""
+
+    commit: RecentCommit
+    repo_id: int
+    impact: float
+    edits: int  # separate places changed
+    lines: int  # a replaced line counts once
+    estimated: bool  # edits were never measured, so each file counts as one
+
+
+@dataclass(frozen=True)
 class RepoOverview:
     commits: int
     contributors: int

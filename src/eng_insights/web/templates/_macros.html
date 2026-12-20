@@ -12,6 +12,15 @@
 </nav>
 {% endmacro %}
 
+{% macro tabs(repo, link, current) %}
+<nav class="filters" aria-label="Views">
+  <span class="group">
+    <a href="{{ link("/repos/%d" % repo["id"]) }}" {% if current == "overview" %}aria-current="page"{% endif %}>Overview</a>
+    <a href="{{ link("/repos/%d/activity" % repo["id"]) }}" {% if current == "activity" %}aria-current="page"{% endif %}>Activity by day</a>
+  </span>
+</nav>
+{% endmacro %}
+
 {% macro chart(title, url, period) %}
 <section class="card">
   <h2>{{ title }}</h2>

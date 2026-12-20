@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import sqlite3
 from collections import defaultdict
@@ -10,8 +11,10 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from statistics import median
 
+from eng_insights.reports.impact import impact
 from eng_insights.reports.types import (
     ActivityFilter,
+    CommitImpact,
     LeaderRow,
     Metric,
     Period,
@@ -185,19 +188,46 @@ def recent_commits(
         since=max(since, flt.since) if flt.since else since,
         until=min(until, flt.until) if flt.until else until,
     )
-    return [
-        RecentCommit(
-            sha=c["sha"],
-            repo_name=c["repo_name"],
-            engineer_id=c["engineer_id"],
-            engineer_name=c["engineer_name"],
-            authored_at=c["authored_at"],
-            subject=c["message"].strip().split("\n", 1)[0].rstrip(),
-            lines_added=c["lines_added"],
-            lines_deleted=c["lines_deleted"],
-            files_touched=c["files_touched"],
+    return [_summary(c) for c in reversed(counted_commits(conn, window))]
+
+
+def _summary(commit: sqlite3.Row) -> RecentCommit:
+    return RecentCommit(
+        sha=commit["sha"],
+        repo_name=commit["repo_name"],
+        engineer_id=commit["engineer_id"],
+        engineer_name=commit["engineer_name"],
+        authored_at=commit["authored_at"],
+        subject=commit["message"].strip().split("\n", 1)[0].rstrip(),
+        lines_added=commit["lines_added"],
+        lines_deleted=commit["lines_deleted"],
+        files_touched=commit["files_touched"],
+    )
+
+
+def commit_impacts(conn: sqlite3.Connection, flt: ActivityFilter) -> list[CommitImpact]:
+    """Every counted commit with its impact, oldest first."""
+    where, params = _where(flt)
+    files: dict[int, list[list[int]]] = defaultdict(list)
+    estimated = set()
+    for commit_id, added, deleted, edits in conn.execute(
+        f"SELECT c.id, f.added, f.deleted, f.edits {_FROM} {_COUNTED_FILES} {where}", params
+    ):
+        if edits is None:
+            estimated.add(commit_id)
+        files[commit_id].append(
+            [max(added or 0, deleted or 0)] if edits is None else json.loads(edits)
         )
-        for c in reversed(counted_commits(conn, window))
+    return [
+        CommitImpact(
+            commit=_summary(c),
+            repo_id=c["repo_id"],
+            impact=impact(files[c["commit_id"]]),
+            edits=sum(1 for edits in files[c["commit_id"]] for lines in edits if lines),
+            lines=sum(map(sum, files[c["commit_id"]])),
+            estimated=c["commit_id"] in estimated,
+        )
+        for c in counted_commits(conn, flt)
     ]
 
 
